@@ -1,0 +1,13 @@
+// 专用于64位x86架构Linux平台的配置
+
+@include "public.mc";
+
+"path": {
+    "bin": "out/linux_amd64_bin/";
+};
+
+"toolchain": {
+    "cc": "toolchain/x86-64-glibc-stable/bin/x86_64-linux-gcc";
+    "ld": "toolchain/x86-64-glibc-stable/bin/x86_64-linux-ld";
+    "ar": "toolchain/x86-64-glibc-stable/bin/x86_64-linux-ar";
+};

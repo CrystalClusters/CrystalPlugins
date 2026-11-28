@@ -63,7 +63,7 @@ func main() -> void {
     int i = 0;
     while (i < count)
     {
-        command(@{toolchain.cc}, {"-c", c_files[i], "-o", obj_files[i]} + include_flags);
+        command(@{toolchain.cc}, {"-c", "-fPIC", c_files[i], "-o", obj_files[i]} + include_flags);
         i += 1;
     }
     // 生成结果

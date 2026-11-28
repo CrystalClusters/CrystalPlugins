@@ -5,3 +5,6 @@
 };
 
 "libs": ["CrystalStd"];
+
+"cc_switches": {
+};

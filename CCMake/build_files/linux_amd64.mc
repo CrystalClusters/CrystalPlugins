@@ -4,6 +4,9 @@
 
 "path": {
     "bin": "out/linux_amd64_bin/";
+    "lib_path": [
+        "depends/CrystalStd-v1.1.0/linux_amd64_bin"
+    ];
 };
 
 "toolchain": {

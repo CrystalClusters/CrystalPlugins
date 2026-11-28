@@ -7,8 +7,12 @@ func print_config() -> void {
 }
 
 func folder_create() -> void {
-    mkdir("out/obj");
-    mkdir("out/bin");
+    mkdir(@{path.obj});
+    mkdir(@{path.bin});
+}
+
+func fund_c_files() -> list<string> {
+    return find_files("*.c", {"src"});
 }
 
 func main() -> void {
@@ -17,6 +21,51 @@ func main() -> void {
     // 检查创建文件夹
     folder_create();
     // 检索项目文件
-    // 
-    command(@{toolchain.cc}, {"-v"});
+    list<string> c_files = fund_c_files();
+    // 文件名转换
+    list<string> obj_files = {};
+    info("C源文件：\n");
+    for (string s in c_files)
+    {
+        string convert = patsubst("%.c", "%.o", s);
+        convert = subst("/", "_", convert);
+        obj_files += @{path.obj} + convert;
+        info("%s\n", s);
+    }
+    info("obj文件：\n");
+    for (string s in obj_files)
+    {
+        info("%s\n", s);
+    }
+    // 头文件检索目录
+    list<string> include_flags = {};
+    for (string i in @{path.include})
+    {
+        include_flags += "-I";
+        include_flags += i;
+    }
+    // 库检索目录
+    list<string> lib_path_flags = {};
+    for (string L in @{path.lib_path})
+    {
+        lib_path_flags += "-L";
+        lib_path_flags += L;
+    }
+    // 链接库
+    list<string> libs_flags = {};
+    for (string l in @{libs})
+    {
+        libs_flags += "-l";
+        libs_flags += l;
+    }
+    // obj文件编译
+    int count = len(obj_files);
+    int i = 0;
+    while (i < count)
+    {
+        command(@{toolchain.cc}, {"-c", c_files[i], "-o", obj_files[i]} + include_flags);
+        i += 1;
+    }
+    // 生成结果
+    command(@{toolchain.cc}, {"-o", @{path.bin} + "demo"} + obj_files + lib_path_flags + libs_flags);
 }

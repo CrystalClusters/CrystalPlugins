@@ -2,6 +2,8 @@
 
 @include "public.mc";
 
+"app_suffix": ".exe";
+
 "path": {
     "bin": "out/windows_amd64_bin/";
     "lib_path": [

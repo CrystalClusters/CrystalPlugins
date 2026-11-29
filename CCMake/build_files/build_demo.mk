@@ -32,8 +32,8 @@ func build_demo() -> void {
 	// 启动器编译
 	command(
 		@{toolchain.cc},
-		{"-o", @{path.bin} + app_name + ".exe"}
+		{"-o", @{path.bin} + app_name + @{app_suffix}}
 		+ obj_files + lib_path_flags + lib_flags
 	);
-	echo("生成可执行文件 -> %s", @{path.bin} + app_name + ".exe");
+	echo("生成可执行文件 -> %s", @{path.bin} + app_name + @{app_suffix});
 }

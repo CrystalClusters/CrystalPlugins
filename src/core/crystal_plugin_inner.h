@@ -3,14 +3,15 @@
  * @Date: 2026-11
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-11
- * @Description: 水晶簇插件体系宿主核心
+ * @Description: 
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved. 
  */
 
+#ifndef _INCLUDE_CRYSTAL_PLUGIN_INNER_H_
+#define _INCLUDE_CRYSTAL_PLUGIN_INNER_H_
+
 #include <crystal_plugins.h>
 
-int main()
-{
-    color_print(CC_TEXT_COLOR(CC_GREEN, CC_DEFAULT) "CrystalPlugins\n");
-    return 0;
-}
+
+
+#endif

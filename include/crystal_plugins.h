@@ -11,6 +11,5 @@
 #define _INCLUDE_CRYSTAL_PLUGINS_H_
 
 #include <crystal_cluster.h>
-#include <color_print.h>
 
 #endif

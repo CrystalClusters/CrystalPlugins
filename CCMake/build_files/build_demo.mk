@@ -8,7 +8,7 @@ const string app_name = "CrystalPlayer";
 const list<string> libs = {"CrystalStd"};
 
 func build_demo() -> void {
-	echo("构建demo");
+	echo("构建demo。");
 	// 获取文件
 	list<string> c_files = find_files("*.c", {demo_src_path});
 	// 文件名转换
@@ -19,21 +19,35 @@ func build_demo() -> void {
 	// obj文件编译
 	int count = len(obj_files);
 	int i = 0;
+	bool update = false;
+	// 更新判定
 	while (i < count)
 	{
-		command(
-			@{toolchain.cc},
-			{"-c", "-fPIC", c_files[i], "-o", obj_files[i]}
-			+ include_flags
-		);
-		echo("%s -> %s", c_files[i], obj_files[i]);
+		// 增量编译判定
+		if (file_exists(obj_files[i]) && !file_newer(c_files[i], obj_files[i]))
+			echo("%s无更新，跳过。", c_files[i]);
+		else
+		{
+			update = true;
+			command(
+				@{toolchain.cc},
+				@{build_c_flags} + {"-c", c_files[i], "-o", obj_files[i]}
+				+ include_flags
+			);
+			echo("%s -> %s", c_files[i], obj_files[i]);
+		}
 		i += 1;
 	}
-	// 启动器编译
-	command(
-		@{toolchain.cc},
-		{"-o", @{path.bin} + app_name + @{app_suffix}}
-		+ obj_files + lib_path_flags + lib_flags
-	);
-	echo("生成可执行文件 -> %s", @{path.bin} + app_name + @{app_suffix});
+	if (update)
+	{
+		// 启动器编译
+		command(
+			@{toolchain.cc},
+			@{build_c_flags} + {"-o", @{path.bin} + app_name + @{app_suffix}}
+			+ obj_files + lib_path_flags + lib_flags
+		);
+		echo("生成可执行文件 -> %s。", @{path.bin} + app_name + @{app_suffix});
+	}
+	else
+		echo("跳过生成可执行文件 -> %s，无更新。", @{path.bin} + app_name + @{app_suffix});
 }

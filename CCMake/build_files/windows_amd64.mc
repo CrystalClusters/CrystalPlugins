@@ -4,6 +4,9 @@
 
 "app_suffix": ".exe";
 
+// 文字使用GBK字符编码
+"build_c_flags": ["-fPIC", "-fexec-charset=GBK"];
+
 "path": {
     "bin": "out/windows_amd64_bin/";
     "lib_path": [

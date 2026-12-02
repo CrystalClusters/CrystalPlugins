@@ -6,5 +6,4 @@
     "obj": "out/obj/";
 };
 
-"cc_switches": {
-};
+"build_c_flags": ["-fPIC"];

@@ -40,7 +40,7 @@ func build_demo() -> void {
 	}
 	if (update)
 	{
-		// 启动器编译
+		// 可执行程序编译
 		command(
 			@{toolchain.cc},
 			@{build_c_flags} + {"-o", @{path.bin} + app_name + @{app_suffix}}

@@ -1,0 +1,35 @@
+{
+    "configurations": [
+        {
+            // Windows 64 位：使用工程自带的 MinGW64 GCC
+            "name": "Windows-MinGW64",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/depends/CrystalStd-v1.1.0/include"
+            ],
+            "defines": [
+                "_WIN32"
+            ],
+            "compilerPath": "${workspaceFolder}/toolchain/mingw64/bin/gcc.exe",
+            "cStandard": "gnu17",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "windows-gcc-x64"
+        },
+        {
+            // Linux 64 位：使用工程自带的 x86_64 Linux GCC
+            "name": "Linux-x86_64-GCC",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/depends/CrystalStd-v1.1.0/include"
+            ],
+            "defines": [
+                "__linux__"
+            ],
+            "compilerPath": "${workspaceFolder}/toolchain/x86-64-glibc-stable/bin/x86_64-linux-gcc",
+            "cStandard": "gnu17",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "linux-gcc-x64"
+        }
+    ],
+    "version": 4
+}

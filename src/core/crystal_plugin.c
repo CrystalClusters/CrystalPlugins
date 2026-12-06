@@ -97,13 +97,7 @@ struct cc_plugin{
     CRLVOID plugin_lib;  //插件（动态库）的实际句柄
     #endif
 
-    _Atomic CCBOOL dying;  //卸载插件时需要将其置位
-    //  更新计数时需要加锁
-    #ifdef CC_WINDOWS
-    CRITICAL_SECTION lock;
-    #else
-    pthread_mutex_t lock;
-    #endif
+    _Atomic CCBOOL dying;  //卸载插件时需要将其置
     _Atomic CCUINT64 counter;  //api引用计数器，只有当计数器归零时可以热重载插件
     CCBOOL allow_reload;  //当此值为真时才允许热重载
     CCBOOL reload; //当此值为真时，中间人函数不得开启新的api调用

@@ -10,7 +10,8 @@
 "path": {
     "bin": "out/windows_amd64_bin/";
     "lib_path": [
-        "depends/CrystalStd-v1.1.0/windows_amd64_bin"
+        "depends/CrystalStd-v1.1.0/windows_amd64_bin",
+        "out/windows_amd64_bin"
     ];
 };
 

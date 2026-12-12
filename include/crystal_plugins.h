@@ -12,6 +12,10 @@
 
 #include <crystal_cluster.h>
 
+#define CC_PLG_V_MAJOR 1
+#define CC_PLG_V_MINOR 0
+#define CC_PLG_V_BUILD 0
+
 #ifdef CC_WINDOWS
 #include <Windows.h>
 #else
@@ -41,7 +45,7 @@ typedef struct cc_plugin_depends{
  * 正常情况下是指向插件的指针；
  * NULL：插件导入失败。
  */
-CCPLUGIN CRPluginImport(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends);
+CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends);
 /**
  * 释放插件
  * 传入不再需要的插件，手动释放。
@@ -50,12 +54,12 @@ CCPLUGIN CRPluginImport(const char *path, const char *argv_0, CCPLUGINDEPENDS *d
  * 返回值：
  * 0：释放完成
  */
-CCINT32 CRPluginRelease(CCPLUGIN plugin);
+CCINT32 cc_plugin_release(CCPLUGIN plugin);
 /**
  * 获取对应插件版本信息
  * CrystalCore不对竞态调用和野指针负责
  */
-CCPLUGININFO CRGetPluginInfo(CCPLUGIN plugin);
+CCPLUGININFO cc_plugin_info(CCPLUGIN plugin);
 
 /*
  * =================================
@@ -180,15 +184,18 @@ typedef struct crystal_api_group{
 
 // 插件协议中用于在加载插件时向插件传输必要数据的结构体
 typedef struct cc_host_context{
+    // 宿主的版本信息
     CCUINT64 ver_major;
     CCUINT64 ver_minor;
     CCUINT64 ver_build;
-    // 下面是插件回传的版本信息
+
+    // 下面是插件回传的数据
     CCPLUGININFO inf;
-    //
     CCUINT32 api_group_count;  //接口组的数量
     CCAPIGROUP *api_groups;  //接口组
     void *move_context;  //用于转移数据的数据地址，提供给插件内部使用
+
+    // 下面是宿主提供的数据
     CCPLUGINDEPENDS *depends;  //依赖项，由插件使用方提供
     CCHOSTSERVICETABLE services;  //宿主注入的服务接口
     const char *argv_0;  //可执行文件路径（argv[0]），用于解析相对路径

@@ -4,7 +4,7 @@
 const string core_src_path = "src/core";
 const string core_lib_name = "CrystalPlugins";
 
-func build_core() -> void {
+func build_core(bool header_updated) -> void {
 	echo("构建core。");
 	// 获取文件
 	list<string> c_files = find_files("*.c", {core_src_path});
@@ -19,7 +19,7 @@ func build_core() -> void {
 	while (i < count)
 	{
 		// 增量编译判定
-		if (file_exists(obj_files[i]) && !file_newer(c_files[i], obj_files[i]))
+		if (!header_updated && file_exists(obj_files[i]) && !file_newer(c_files[i], obj_files[i]))
 			echo("%s无更新，跳过。", c_files[i]);
 		else
 		{

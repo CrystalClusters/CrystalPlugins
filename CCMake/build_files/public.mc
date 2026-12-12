@@ -1,4 +1,3 @@
-"libs": ["CrystalStd"];
 "app_suffix": "";
 
 "path": {

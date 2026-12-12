@@ -13,3 +13,17 @@
 **使用说明：**
 
 从网盘中下载对应平台、架构的压缩包（.zip），放到项目根目录，就地解压即可。
+
+## 依赖项
+
+[CCMake(Crystal Cluster Make)](https://github.com/CrystalClusters/CCMake)
+[CrystalStd](https://github.com/CrystalClusters/CrystalStd)
+
+上述两个依赖项均为Crystal Clusters组织内项目：
+[CrystalClusters](https://github.com/CrystalClusters)
+
+> CCMake的使用说明请参阅对应仓库内的文档。
+
+## 水晶簇插件协议
+
+见文档：[水晶簇插件协议](docs/水晶簇插件协议.md)

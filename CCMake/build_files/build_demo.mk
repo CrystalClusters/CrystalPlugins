@@ -5,9 +5,9 @@
 
 const string demo_src_path = "src/player";
 const string app_name = "CrystalPlayer";
-const list<string> libs = {"CrystalStd"};
+const list<string> libs = {"CrystalStd", "CrystalPlugins"};
 
-func build_demo() -> void {
+func build_demo(bool header_updated) -> void {
 	echo("构建demo。");
 	// 获取文件
 	list<string> c_files = find_files("*.c", {demo_src_path});
@@ -24,7 +24,7 @@ func build_demo() -> void {
 	while (i < count)
 	{
 		// 增量编译判定
-		if (file_exists(obj_files[i]) && !file_newer(c_files[i], obj_files[i]))
+		if (!header_updated && file_exists(obj_files[i]) && !file_newer(c_files[i], obj_files[i]))
 			echo("%s无更新，跳过。", c_files[i]);
 		else
 		{

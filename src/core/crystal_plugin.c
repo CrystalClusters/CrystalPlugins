@@ -90,37 +90,121 @@ const static CCHOSTSERVICETABLE services = {
     .cc_thread_wait = cc_thread_wait,
 };
 
-struct cc_plugin{
-    #ifdef CR_WINDOWS
-    HMODULE plugin_lib;  //插件（动态库）的实际句柄
-    #elif defined(CR_LINUX) || defined (CR_ANDROID)
-    CRLVOID plugin_lib;  //插件（动态库）的实际句柄
-    #endif
-
-    _Atomic CCBOOL dying;  //卸载插件时需要将其置
-    _Atomic CCUINT64 counter;  //api引用计数器，只有当计数器归零时可以热重载插件
-    CCBOOL allow_reload;  //当此值为真时才允许热重载
-    CCBOOL reload; //当此值为真时，中间人函数不得开启新的api调用
-    char *path;  //用于存储插件在文件系统中的保存位置
-    CCHOST_CTX context;
-    // 插件须有的接口
-    PLUGIN_INIT plugin_init;
-    PLUGIN_CLEAR plugin_clear;
-    PLUGIN_MOVE plugin_move;
-};
-
-CCPLUGIN CRPluginImport(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
+static CCINT32 _inner_init_plugin_(CCPLUGIN plugin, const char *argv_0)
 {
+    // 初始化版本号
+    plugin->context.ver_major = CC_PLG_V_MAJOR;
+    plugin->context.ver_minor = CC_PLG_V_MINOR;
+    plugin->context.ver_build = CC_PLG_V_BUILD;
+    // 初始化服务接口表
+    plugin->context.services = services;
+    // 保存可执行文件路径，供插件解析相对路径使用
+    plugin->context.argv_0 = argv_0;
+    CCINT32 back = plugin->plugin_init(&plugin->context);
+    if (back) goto FailedtoInitPlugin;
+    // 显式置位
+    atomic_init(&plugin->dying, CCFALSE);
+    plugin->reload = CCFALSE;
+    return 0;
+FailedtoInitPlugin:
+    return 1;
+}
+
+static void _inner_clear_plugin_(CCPLUGIN plugin)
+{
+    plugin->plugin_clear();
+}
+
+CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
+{
+    CCPLUGIN plugin = ccalloc(NULL, sizeof(CCPLUGIN), CC_DBG_REL_TAG("插件", NULL));
+    // 初始化插件内容
+    char *back_str = NULL;
+#ifdef CR_ANDROID
+    append_string(&back_str, context._inner_get_internal_path_());
+    append_string(&back_str, "/plugins/");
+    append_string(&back_str, path);
+#else
+    back_str = concatenate_path(path, argv_0);
+#endif
+    if (!back_str)
+    {
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件路径生成失败");
+        goto FailedtoGenBackStr;
+    }
+    // 填入基本信息
+    plugin->path = back_str;
+    plugin->counter = 0;
+    plugin->context.depends = depends;
+    // 加载对应动态库，同时载入必要的接口（协议强制要求有的函数接口，没有就表明插件不合规范）
+    if (_inner_load_lib_(plugin))
+    {
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件加载失败");
+        goto FailedtoLoadLib;
+    }
+    // 执行初始化
+    if (_inner_init_plugin_(plugin, argv_0))
+    {
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件初始化失败");
+        goto FailedtoInitPlugin;
+    }
+    // 锁初始化
+    plugin->lock = cc_create_lock();
+    if (!plugin->lock)
+    {
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件内锁初始化失败");
+        goto FailedtoInitLock;
+    }
+    return plugin;
+FailedtoInitLock:
+    _inner_clear_plugin_(plugin);
+FailedtoInitPlugin:
+    _inner_clear_lib_(plugin);
+FailedtoLoadLib:
+    ccalloc(back_str, 0, NULL);
+FailedtoGenBackStr:
+    ccalloc(plugin, 0, NULL);
     return NULL;
 }
 
-CCINT32 CRPluginRelease(CCPLUGIN plugin)
+CCINT32 cc_plugin_release(CCPLUGIN plugin)
 {
+    atomic_store_explicit(&plugin->dying, CCTRUE, memory_order_release);
+    CCUINT64 wait_ms = 0;
+    while (1)  //不设置超时机制，没有人能够阻止用户故意写的死循环
+    {
+        cc_lock(plugin->lock);
+        if (plugin->counter == 0)
+        {
+            cc_unlock(plugin->lock);
+            break;
+        }
+        cc_lock(&(plugin->lock));
+        ccsleep(10000);
+        wait_ms += 10;
+        if (wait_ms % 1000 == 0)
+        color_print(
+            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件释放等待时间过长：%s，引用计数：%llu",
+            plugin->path, plugin->counter
+        );
+    }
+    // 真正的清理
+    plugin->plugin_clear();
+    //
+    _inner_clear_lib_(plugin);
+    ccalloc(plugin->path, 0, NULL);
+    ccalloc(plugin, 0, NULL);
     return 0;
 }
 
-CCPLUGININFO CRGetPluginInfo(CCPLUGIN plugin)
+CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
 {
-    CCPLUGININFO info = { 0 };
+    CCPLUGININFO info = {
+        .plugin_ver_major = 0,
+        .plugin_ver_minor = 0,
+        .plugin_ver_build = 0,
+        .plugin_name = "Unknown Plugin",
+    };
+    if (plugin) return plugin->context.inf;
     return info;
 }

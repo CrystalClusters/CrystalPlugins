@@ -50,17 +50,28 @@ CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS 
 /**
  * 释放插件
  * 传入不再需要的插件，手动释放。
- * 此函数并不会主动确保插件接口在释放时不被调用，这一点需要使用方自己来保证。
- * 使用方需要为自己的释放行为负责。
+ * 释放流程会阻止新的接口调用进入，并等待已经开始执行的接口返回。
+ * 释放成功后句柄失效，不得再次使用。
  * 返回值：
  * 0：释放完成
  */
 CCINT32 cc_plugin_release(CCPLUGIN plugin);
 /**
  * 获取对应插件版本信息
- * CrystalCore不对竞态调用和野指针负责
+ * 插件释放过程中及释放完成后返回默认信息
  */
 CCPLUGININFO cc_plugin_info(CCPLUGIN plugin);
+/**
+ * 中间人函数，根据接口组索引和组内索引调用插件接口
+ * 插件释放开始后拒绝新的调用。
+ * 调用期间插件句柄必须有效。
+ */
+CCINT32 CRTrampolineDispatch(
+    CCPLUGIN plugin,
+    CCUINT32 group_index,
+    CCUINT32 api_index,
+    void *context
+);
 
 /*
  * =================================

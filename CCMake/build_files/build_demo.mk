@@ -3,8 +3,8 @@
 @import func conv_to_lib_path_flags from "utilities.mk";
 @import func conv_to_lib_flags from "utilities.mk";
 
-const string demo_src_path = "src/player";
-const string app_name = "CrystalPlayer";
+const string demo_src_path = "src/demo";
+const string app_name = "CrystalDemo";
 const list<string> libs = {"CrystalStd", "CrystalPlugins"};
 
 func build_demo(bool header_updated) -> void {

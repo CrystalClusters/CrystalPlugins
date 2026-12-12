@@ -117,7 +117,8 @@ static void _inner_clear_plugin_(CCPLUGIN plugin)
 
 CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
 {
-    CCPLUGIN plugin = ccalloc(NULL, sizeof(CCPLUGIN), CC_DBG_REL_TAG("插件", NULL));
+    CCPLUGIN plugin = ccalloc(NULL, sizeof(*plugin), CC_DBG_REL_TAG("插件", NULL));
+    if (!plugin) return NULL;
     // 初始化插件内容
     char *back_str = NULL;
 #ifdef CR_ANDROID
@@ -129,30 +130,31 @@ CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS 
 #endif
     if (!back_str)
     {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件路径生成失败");
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件路径生成失败。\n");
         goto FailedtoGenBackStr;
     }
     // 填入基本信息
     plugin->path = back_str;
-    plugin->counter = 0;
+    atomic_init(&plugin->dying, CCFALSE);
+    atomic_init(&plugin->counter, 0);
     plugin->context.depends = depends;
     // 加载对应动态库，同时载入必要的接口（协议强制要求有的函数接口，没有就表明插件不合规范）
     if (_inner_load_lib_(plugin))
     {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件加载失败");
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件加载失败。\n");
         goto FailedtoLoadLib;
     }
     // 执行初始化
     if (_inner_init_plugin_(plugin, argv_0))
     {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件初始化失败");
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件初始化失败。\n");
         goto FailedtoInitPlugin;
     }
     // 锁初始化
     plugin->lock = cc_create_lock();
     if (!plugin->lock)
     {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件内锁初始化失败");
+        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件内锁初始化失败。\n");
         goto FailedtoInitLock;
     }
     return plugin;
@@ -169,29 +171,34 @@ FailedtoGenBackStr:
 
 CCINT32 cc_plugin_release(CCPLUGIN plugin)
 {
-    atomic_store_explicit(&plugin->dying, CCTRUE, memory_order_release);
-    CCUINT64 wait_ms = 0;
-    while (1)  //不设置超时机制，没有人能够阻止用户故意写的死循环
+    if (!plugin) return 1;
+
+    cc_lock(plugin->lock);
+    if (atomic_load_explicit(&plugin->dying, memory_order_acquire))
     {
-        cc_lock(plugin->lock);
-        if (plugin->counter == 0)
-        {
-            cc_unlock(plugin->lock);
-            break;
-        }
-        cc_lock(&(plugin->lock));
+        cc_unlock(plugin->lock);
+        return 1;
+    }
+    atomic_store_explicit(&plugin->dying, CCTRUE, memory_order_release);
+    cc_unlock(plugin->lock);
+
+    CCUINT64 wait_ms = 0;
+    while (1)
+    {
+        CCUINT64 counter = atomic_load_explicit(&plugin->counter, memory_order_acquire);
+        if (counter == 0) break;
         ccsleep(10000);
         wait_ms += 10;
         if (wait_ms % 1000 == 0)
         color_print(
-            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件释放等待时间过长：%s，引用计数：%llu",
-            plugin->path, plugin->counter
+            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件释放等待时间过长：%s，引用计数：%llu。\n",
+            plugin->path, counter
         );
     }
     // 真正的清理
     plugin->plugin_clear();
-    //
     _inner_clear_lib_(plugin);
+    cc_destroy_lock(plugin->lock);
     ccalloc(plugin->path, 0, NULL);
     ccalloc(plugin, 0, NULL);
     return 0;
@@ -205,6 +212,45 @@ CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
         .plugin_ver_build = 0,
         .plugin_name = "Unknown Plugin",
     };
-    if (plugin) return plugin->context.inf;
+    if (!plugin) return info;
+    cc_lock(plugin->lock);
+    if (!atomic_load_explicit(&plugin->dying, memory_order_acquire))
+        info = plugin->context.inf;
+    cc_unlock(plugin->lock);
     return info;
+}
+
+// 中间人函数
+CCINT32 CRTrampolineDispatch(CCPLUGIN plugin, CCUINT32 group_index, CCUINT32 api_index, void *trampoline_context)
+{
+    if (!plugin) return 1;
+
+    cc_lock(plugin->lock);
+    if (atomic_load_explicit(&plugin->dying, memory_order_acquire) || plugin->reload)
+        goto PluginUnavailable;
+    if (!plugin->context.api_groups ||
+        group_index >= plugin->context.api_group_count)
+    {
+        color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件中间人函数：组索引超出范围。\n");
+        goto OutOfRange;
+    }
+    CCAPIGROUP *group = &plugin->context.api_groups[group_index];
+    if (!group->apis || api_index >= group->api_count)
+    {
+        color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件中间人函数：接口索引超出范围。\n");
+        goto OutOfRange;
+    }
+    if (!group->apis[api_index].api) goto OutOfRange;
+
+    atomic_fetch_add_explicit(&plugin->counter, 1, memory_order_relaxed);
+    cc_unlock(plugin->lock);
+    // 实际调用
+    CCINT32 back = group->apis[api_index].api(trampoline_context);
+    atomic_fetch_sub_explicit(&plugin->counter, 1, memory_order_release);
+
+    return back;
+OutOfRange:
+PluginUnavailable:
+    cc_unlock(plugin->lock);
+    return 1;
 }

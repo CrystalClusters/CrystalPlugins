@@ -39,7 +39,8 @@ func check_header_updated() -> bool {
         "*.h",
         @{path.include} + {"src"}
     );
-    list<string> c_files = find_files("*.c", {"src/core"}) + find_files("*.c", {"src/player"});
+    list<string> c_files = find_files("*.c", {"src/core"})
+        + find_files("*.c", {"src/demo"});
     list<string> obj_files = conv_to_obj(c_files);
     for (string header in header_files)
     {

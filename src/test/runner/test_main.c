@@ -15,6 +15,7 @@
 
 void test_import_suite(TEST_REPORT *report);
 void test_dispatch_suite(TEST_REPORT *report);
+void test_dependency_suite(TEST_REPORT *report);
 void test_release_suite(TEST_REPORT *report);
 void test_reload_suite(TEST_REPORT *report);
 void test_concurrency_suite(TEST_REPORT *report);
@@ -31,6 +32,8 @@ int main(int argc, char **argv)
         test_import_suite(&report);
     if (strcmp(suite, "ALL") == 0 || strcmp(suite, "DISPATCH") == 0)
         test_dispatch_suite(&report);
+    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "DEPENDENCY") == 0)
+        test_dependency_suite(&report);
     if (strcmp(suite, "ALL") == 0 || strcmp(suite, "RELEASE") == 0)
         test_release_suite(&report);
     if (strcmp(suite, "ALL") == 0 || strcmp(suite, "RELOAD") == 0)

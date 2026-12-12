@@ -15,7 +15,11 @@
 extern const char *test_argv0;
 
 CCPLUGIN test_import_fixture(const char *name);
-CCPLUGIN test_reload_fixture(
+CCPLUGIN test_import_fixture_depends(
+    const char *name,
+    CCPLUGINDEPENDS *depends
+);
+CCINT32 test_reload_fixture(
     CCPLUGIN plugin,
     const char *name,
     CCUINT32 timeout_ms
@@ -26,5 +30,9 @@ CCINT32 test_probe(
 );
 CCINT32 test_set_value(CCPLUGIN plugin, CCUINT64 value);
 CCINT32 test_delay(CCPLUGIN plugin, CCUINT32 delay_us);
+CCINT32 test_dependency_value(
+    CCPLUGIN plugin,
+    TEST_DEPENDENCY_CTX *dependency
+);
 
 #endif

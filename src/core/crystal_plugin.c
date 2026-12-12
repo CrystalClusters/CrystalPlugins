@@ -10,6 +10,13 @@
 #include "crystal_plugin_inner.h"
 
 static const CCHOSTSERVICETABLE services = {
+    .plugin = {
+        .import = cc_plugin_import,
+        .release = cc_plugin_release,
+        .info = cc_plugin_info,
+        .reload = cc_plugin_reload,
+        .dispatch = cc_plugin_dispatch
+    },
     .color_print = color_print,
     .ccalloc = ccalloc,
     .get_comment = get_comment,
@@ -90,17 +97,72 @@ static const CCHOSTSERVICETABLE services = {
     .cc_thread_wait = cc_thread_wait,
 };
 
-static CCPLUGIN _inner_create_plugin_(
+static CCPLUGIN _inner_create_handle_(const CCPLUGINDEPENDS *depends)
+{
+    if (depends && depends->depends_count > 0 && !depends->depends)
+        return NULL;
+
+    CCPLUGIN plugin = ccalloc(
+        NULL, sizeof(*plugin), CC_DBG_REL_TAG("插件句柄", NULL)
+    );
+    if (!plugin) return NULL;
+    *plugin = (struct cc_plugin){ 0 };
+
+    if (depends)
+    {
+        if (depends->depends_count > 0)
+        {
+            plugin->depends_items = ccalloc(
+                NULL,
+                sizeof(CCPLUGIN) * depends->depends_count,
+                CC_DBG_REL_TAG("插件依赖列表", NULL)
+            );
+            if (!plugin->depends_items)
+            {
+                ccalloc(plugin, 0, NULL);
+                return NULL;
+            }
+            for (CCUINT32 i = 0; i < depends->depends_count; i++)
+                plugin->depends_items[i] = depends->depends[i];
+        }
+        plugin->depends_storage.depends_count = depends->depends_count;
+        plugin->depends_storage.depends = plugin->depends_items;
+        plugin->has_depends = CCTRUE;
+    }
+
+    atomic_init(&plugin->dying, CCFALSE);
+    atomic_init(&plugin->counter, 0);
+    plugin->lock = cc_create_lock();
+    if (!plugin->lock)
+    {
+        if (plugin->depends_items)
+            ccalloc(plugin->depends_items, 0, NULL);
+        ccalloc(plugin, 0, NULL);
+        return NULL;
+    }
+    return plugin;
+}
+
+static void _inner_destroy_handle_(CCPLUGIN plugin)
+{
+    cc_destroy_lock(plugin->lock);
+    if (plugin->depends_items)
+        ccalloc(plugin->depends_items, 0, NULL);
+    ccalloc(plugin, 0, NULL);
+}
+
+static CCPLUGIN_RUNTIME _inner_create_runtime_(
     const char *path,
     const char *argv_0,
     CCPLUGINDEPENDS *depends
 )
 {
     if (!path || !*path) return NULL;
-    CCPLUGIN plugin = ccalloc(
-        NULL, sizeof(*plugin), CC_DBG_REL_TAG("插件", NULL)
+    CCPLUGIN_RUNTIME runtime = ccalloc(
+        NULL, sizeof(*runtime), CC_DBG_REL_TAG("插件运行时", NULL)
     );
-    if (!plugin) goto FailedtoAllocPlugin;
+    if (!runtime) goto FailedtoAllocRuntime;
+    *runtime = (struct cc_plugin_runtime){ 0 };
 
     char *true_path = NULL;
 #ifdef CR_ANDROID
@@ -115,51 +177,43 @@ static CCPLUGIN _inner_create_plugin_(
 #endif
     if (!true_path) goto FailedtoCreatePath;
 
-    plugin->path = true_path;
-    atomic_init(&plugin->dying, CCFALSE);
-    atomic_init(&plugin->counter, 0);
-    plugin->context.ver_major = CC_PLG_V_MAJOR;
-    plugin->context.ver_minor = CC_PLG_V_MINOR;
-    plugin->context.ver_build = CC_PLG_V_BUILD;
-    plugin->context.services = services;
-    plugin->context.depends = depends;
-    plugin->context.argv_0 = argv_0;
-    plugin->reload = CCFALSE;
+    runtime->path = true_path;
+    runtime->context.ver_major = CC_PLG_V_MAJOR;
+    runtime->context.ver_minor = CC_PLG_V_MINOR;
+    runtime->context.ver_build = CC_PLG_V_BUILD;
+    runtime->context.services = services;
+    runtime->context.depends = depends;
+    runtime->context.argv_0 = argv_0;
 
-    if (_inner_load_lib_(plugin)) goto FailedtoLoadLib;
-    plugin->lock = cc_create_lock();
-    if (!plugin->lock) goto FailedtoCreateLock;
-    return plugin;
+    if (_inner_load_lib_(runtime)) goto FailedtoLoadLib;
+    return runtime;
 
-FailedtoCreateLock:
-    _inner_clear_lib_(plugin);
 FailedtoLoadLib:
-    ccalloc(plugin->path, 0, NULL);
+    ccalloc(runtime->path, 0, NULL);
 FailedtoCreatePath:
-    ccalloc(plugin, 0, NULL);
-FailedtoAllocPlugin:
+    ccalloc(runtime, 0, NULL);
+FailedtoAllocRuntime:
     return NULL;
 }
 
-static void _inner_destroy_plugin_(CCPLUGIN plugin)
+static void _inner_destroy_runtime_(CCPLUGIN_RUNTIME runtime)
 {
-    _inner_clear_lib_(plugin);
-    cc_destroy_lock(plugin->lock);
-    ccalloc(plugin->path, 0, NULL);
-    ccalloc(plugin, 0, NULL);
+    _inner_clear_lib_(runtime);
+    ccalloc(runtime->path, 0, NULL);
+    ccalloc(runtime, 0, NULL);
 }
 
 // 检测实际给出的接口是否为空
 // 防止调用空指针
-static CCBOOL _inner_validate_plugin_(CCPLUGIN plugin)
+static CCBOOL _inner_validate_plugin_(CCPLUGIN_RUNTIME runtime)
 {
-    if (!plugin->context.inf.plugin_name) return CCFALSE;
-    if (!plugin->context.api_group_count) return CCTRUE;
-    if (!plugin->context.api_groups) return CCFALSE;
+    if (!runtime->context.inf.plugin_name) return CCFALSE;
+    if (!runtime->context.api_group_count) return CCTRUE;
+    if (!runtime->context.api_groups) return CCFALSE;
 
-    for (CCUINT32 i = 0; i < plugin->context.api_group_count; i++)
+    for (CCUINT32 i = 0; i < runtime->context.api_group_count; i++)
     {
-        CCAPIGROUP *group = &plugin->context.api_groups[i];
+        CCAPIGROUP *group = &runtime->context.api_groups[i];
         if (!group->api_count) continue;
         if (!group->apis) return CCFALSE;
         for (CCUINT32 j = 0; j < group->api_count; j++)
@@ -170,26 +224,41 @@ static CCBOOL _inner_validate_plugin_(CCPLUGIN plugin)
     return CCTRUE;
 }
 
-CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
+CCPLUGIN cc_plugin_import(
+    const char *path,
+    const char *argv_0,
+    CCPLUGINDEPENDS *depends
+)
 {
-    CCPLUGIN plugin = _inner_create_plugin_(path, argv_0, depends);
+    CCPLUGIN plugin = _inner_create_handle_(depends);
     if (!plugin) return NULL;
-    if (plugin->plugin_init(&plugin->context))
+    CCPLUGINDEPENDS *managed_depends =
+        plugin->has_depends ? &plugin->depends_storage : NULL;
+    CCPLUGIN_RUNTIME runtime = _inner_create_runtime_(
+        path, argv_0, managed_depends
+    );
+    if (!runtime) goto FailedtoCreateRuntime;
+    plugin->runtime = runtime;
+
+    if (runtime->plugin_init(&runtime->context))
         goto FailedtoInitPlugin;
-    if (!_inner_validate_plugin_(plugin))
+    if (!_inner_validate_plugin_(runtime))
         goto FailedtoValidatePlugin;
     return plugin;
 
 FailedtoValidatePlugin:
-    plugin->plugin_clear();
+    runtime->plugin_clear();
 FailedtoInitPlugin:
-    _inner_destroy_plugin_(plugin);
+    plugin->runtime = NULL;
+    _inner_destroy_runtime_(runtime);
+FailedtoCreateRuntime:
+    _inner_destroy_handle_(plugin);
     return NULL;
 }
 
 CCINT32 cc_plugin_release(CCPLUGIN plugin)
 {
-    if (!plugin) return 1;
+    if (!plugin) return CC_PLUGIN_ERR_PARAM;
 
     cc_lock(plugin->lock);
     if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
@@ -197,28 +266,36 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin)
     )
     {
         cc_unlock(plugin->lock);
-        return 1;
+        return CC_PLUGIN_ERR_RELOADING;
     }
     atomic_store_explicit(&plugin->dying, CCTRUE, memory_order_release);
     cc_unlock(plugin->lock);
 
+    CCPLUGIN_RUNTIME runtime = plugin->runtime;
     CCUINT64 wait_ms = 0;
     while (1)
     {
-        CCUINT64 counter = atomic_load_explicit(&plugin->counter, memory_order_acquire);
+        CCUINT64 counter = atomic_load_explicit(
+            &plugin->counter, memory_order_acquire
+        );
         if (counter == 0) break;
         ccsleep(10000);
         wait_ms += 10;
         if (wait_ms % 1000 == 0)
-        color_print(
-            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件释放等待时间过长：%s，引用计数：%llu。\n",
-            plugin->path, counter
-        );
+        {
+            color_print(
+                CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
+                "插件释放等待时间过长：%s，引用计数：%llu。\n",
+                runtime->path, counter
+            );
+        }
     }
-    // 真正的清理
-    plugin->plugin_clear();
-    _inner_destroy_plugin_(plugin);
-    return 0;
+
+    runtime->plugin_clear();
+    plugin->runtime = NULL;
+    _inner_destroy_runtime_(runtime);
+    _inner_destroy_handle_(plugin);
+    return CC_PLUGIN_OK;
 }
 
 CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
@@ -230,48 +307,63 @@ CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
         .plugin_name = "Unknown Plugin",
     };
     if (!plugin) return info;
+
     cc_lock(plugin->lock);
-    if (!atomic_load_explicit(&plugin->dying, memory_order_acquire))
-        info = plugin->context.inf;
+    if (!atomic_load_explicit(&plugin->dying, memory_order_acquire) &&
+        plugin->runtime
+    )
+    {
+        info = plugin->runtime->context.inf;
+    }
     cc_unlock(plugin->lock);
     return info;
 }
 
-CCPLUGIN cc_plugin_reload(
+CCINT32 cc_plugin_reload(
     const char *path,
     const char *argv_0,
-    CCPLUGIN old_plugin,
+    CCPLUGIN plugin,
     CCUINT32 timeout_ms
 )
 {
-    if (!path || !old_plugin) return NULL;
+    if (!path || !plugin) return CC_PLUGIN_ERR_PARAM;
 
-    cc_lock(old_plugin->lock);
-    if (atomic_load_explicit(&old_plugin->dying, memory_order_acquire) ||
-        old_plugin->reload ||
-        !old_plugin->plugin_move
+    cc_lock(plugin->lock);
+    if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
+        plugin->reload
     )
     {
-        goto FailedtoValidate;
+        cc_unlock(plugin->lock);
+        return CC_PLUGIN_ERR_RELOADING;
     }
-    if (old_plugin->context.api_group_count &&
-        !old_plugin->context.api_groups
+    CCPLUGIN_RUNTIME old_runtime = plugin->runtime;
+    if (!old_runtime || !old_runtime->plugin_move)
+    {
+        cc_unlock(plugin->lock);
+        return CC_PLUGIN_ERR_PARAM;
+    }
+    if (old_runtime->context.api_group_count &&
+        !old_runtime->context.api_groups
     )
     {
-        goto FailedtoValidate;
+        cc_unlock(plugin->lock);
+        return CC_PLUGIN_ERR_PARAM;
     }
-    for (CCUINT32 i = 0; i < old_plugin->context.api_group_count; i++)
+    for (CCUINT32 i = 0; i < old_runtime->context.api_group_count; i++)
     {
-        if (old_plugin->context.api_groups[i].prop == 1)
-            goto FailedtoValidate;
+        if (old_runtime->context.api_groups[i].prop == 1)
+        {
+            cc_unlock(plugin->lock);
+            return CC_PLUGIN_ERR_PARAM;
+        }
     }
-    old_plugin->reload = CCTRUE;
-    cc_unlock(old_plugin->lock);
+    plugin->reload = CCTRUE;
+    cc_unlock(plugin->lock);
 
     CCUINT64 waited_us = 0;
     CCUINT64 timeout_us = (CCUINT64)timeout_ms * 1000;
     while (atomic_load_explicit(
-            &old_plugin->counter, memory_order_acquire
+            &plugin->counter, memory_order_acquire
         ) != 0
     )
     {
@@ -281,51 +373,72 @@ CCPLUGIN cc_plugin_reload(
         waited_us += 1000;
     }
 
-    CCPLUGIN new_plugin = _inner_create_plugin_(
-        path, argv_0, old_plugin->context.depends
+    CCPLUGINDEPENDS *managed_depends =
+        plugin->has_depends ? &plugin->depends_storage : NULL;
+    CCPLUGIN_RUNTIME new_runtime = _inner_create_runtime_(
+        path, argv_0, managed_depends
     );
-    if (!new_plugin) goto FailedtoCreateNewPlugin;
-    if (!new_plugin->plugin_move ||
-        new_plugin->plugin_move(
-            &new_plugin->context, old_plugin->context.move_context
+    if (!new_runtime) goto FailedtoLoadRuntime;
+    if (!new_runtime->plugin_move ||
+        new_runtime->plugin_move(
+            &new_runtime->context, old_runtime->context.move_context
         ) != 0
     )
     {
         goto FailedtoMoveState;
     }
 
-    _inner_destroy_plugin_(old_plugin);
-    return new_plugin;
+    cc_lock(plugin->lock);
+    plugin->runtime = new_runtime;
+    plugin->reload = CCFALSE;
+    cc_unlock(plugin->lock);
+    _inner_destroy_runtime_(old_runtime);
+    return CC_PLUGIN_OK;
 
 FailedtoMoveState:
-    _inner_destroy_plugin_(new_plugin);
-FailedtoCreateNewPlugin:
-FailedtoDrain:
-    cc_lock(old_plugin->lock);
-    old_plugin->reload = CCFALSE;
-    cc_unlock(old_plugin->lock);
-    return NULL;
+    _inner_destroy_runtime_(new_runtime);
+    cc_lock(plugin->lock);
+    plugin->reload = CCFALSE;
+    cc_unlock(plugin->lock);
+    return CC_PLUGIN_ERR_MOVE;
 
-FailedtoValidate:
-    cc_unlock(old_plugin->lock);
-    return NULL;
+FailedtoLoadRuntime:
+    cc_lock(plugin->lock);
+    plugin->reload = CCFALSE;
+    cc_unlock(plugin->lock);
+    return CC_PLUGIN_ERR_LOAD;
+
+FailedtoDrain:
+    cc_lock(plugin->lock);
+    plugin->reload = CCFALSE;
+    cc_unlock(plugin->lock);
+    return CC_PLUGIN_ERR_TIMEOUT;
 }
 
 // 中间人函数
-CCINT32 cc_trampoline(CCPLUGIN plugin, CCUINT32 group_index, CCUINT32 api_index, void *trampoline_context)
+CCINT32 cc_plugin_dispatch(
+    CCPLUGIN plugin,
+    CCUINT32 group_index,
+    CCUINT32 api_index,
+    void *context
+)
 {
     if (!plugin) return 1;
 
     cc_lock(plugin->lock);
-    if (atomic_load_explicit(&plugin->dying, memory_order_acquire) || plugin->reload)
+    CCPLUGIN_RUNTIME runtime = plugin->runtime;
+    if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
+        plugin->reload ||
+        !runtime
+    )
         goto PluginUnavailable;
-    if (!plugin->context.api_groups ||
-        group_index >= plugin->context.api_group_count)
+    if (!runtime->context.api_groups ||
+        group_index >= runtime->context.api_group_count)
     {
         color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件中间人函数：组索引超出范围。\n");
         goto OutOfRange;
     }
-    CCAPIGROUP *group = &plugin->context.api_groups[group_index];
+    CCAPIGROUP *group = &runtime->context.api_groups[group_index];
     if (!group->apis || api_index >= group->api_count)
     {
         color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "插件中间人函数：接口索引超出范围。\n");
@@ -336,7 +449,7 @@ CCINT32 cc_trampoline(CCPLUGIN plugin, CCUINT32 group_index, CCUINT32 api_index,
     atomic_fetch_add_explicit(&plugin->counter, 1, memory_order_relaxed);
     cc_unlock(plugin->lock);
     // 实际调用
-    CCINT32 back = group->apis[api_index].api(trampoline_context);
+    CCINT32 back = group->apis[api_index].api(context);
     atomic_fetch_sub_explicit(&plugin->counter, 1, memory_order_release);
 
     return back;

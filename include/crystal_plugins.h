@@ -18,9 +18,21 @@
 
 #ifdef CC_WINDOWS
 #include <Windows.h>
+#ifndef CCAPI
+#  define CCAPI __declspec(dllexport)
+#endif
+#ifndef CCHID
+#  define CCHID
+#endif
 #else
 #include <unistd.h>
 #include <dlfcn.h>
+#ifndef CCAPI
+#  define CCAPI __attribute__((visibility("default")))
+#endif
+#ifndef CCHID
+#  define CCHID __attribute__((visibility("hidden")))
+#endif
 #endif
 
 typedef struct cc_plugin *CCPLUGIN;
@@ -38,6 +50,13 @@ typedef struct cc_plugin_depends{
     CCPLUGIN *depends;  //依赖的插件（按顺序排列）
 } CCPLUGINDEPENDS;
 
+#define CC_PLUGIN_OK 0
+#define CC_PLUGIN_ERR_PARAM 1
+#define CC_PLUGIN_ERR_RELOADING 2
+#define CC_PLUGIN_ERR_TIMEOUT 3
+#define CC_PLUGIN_ERR_LOAD 4
+#define CC_PLUGIN_ERR_MOVE 5
+
 /**
  * 加载插件
  * 传入插件存放的文件路径（相对路径），最好将main函数接收到的argv[0]一并传递。
@@ -46,7 +65,7 @@ typedef struct cc_plugin_depends{
  * 正常情况下是指向插件的指针；
  * NULL：插件导入失败。
  */
-CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends);
+CCPLUGIN cc_plugin_import(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends);
 /**
  * 释放插件
  * 传入不再需要的插件，手动释放。
@@ -63,13 +82,13 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin);
 CCPLUGININFO cc_plugin_info(CCPLUGIN plugin);
 /**
  * 热重载插件并迁移旧插件状态
- * 成功时返回新句柄并释放旧句柄；失败时原句柄保持有效。
+ * 成功时原句柄已切换到新实现；失败时原句柄保持不变。
  * 接口兼容性不在重载时校验，由新插件的 plugin_move 自行判断。
  */
-CCPLUGIN cc_plugin_reload(
+CCINT32 cc_plugin_reload(
     const char *path,
     const char *argv_0,
-    CCPLUGIN old_plugin,
+    CCPLUGIN plugin,
     CCUINT32 timeout_ms
 );
 /**
@@ -77,12 +96,35 @@ CCPLUGIN cc_plugin_reload(
  * 插件释放开始后拒绝新的调用。
  * 调用期间插件句柄必须有效。
  */
-CCINT32 cc_trampoline(
+CCINT32 cc_plugin_dispatch(
     CCPLUGIN plugin,
     CCUINT32 group_index,
     CCUINT32 api_index,
     void *context
 );
+
+/*
+ * =================================
+ */
+
+typedef struct cc_plugin_host_api
+{
+    CCPLUGIN(*import)(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends);
+    CCINT32(*release)(CCPLUGIN plugin);
+    CCPLUGININFO(*info)(CCPLUGIN plugin);
+    CCINT32(*reload)(
+        const char *path,
+        const char *argv_0,
+        CCPLUGIN plugin,
+        CCUINT32 timeout_ms
+    );
+    CCINT32(*dispatch)(
+        CCPLUGIN plugin,
+        CCUINT32 group_index,
+        CCUINT32 api_index,
+        void *context
+    );
+} CCPLUGINHOSTAPI;
 
 /*
  * =================================
@@ -114,6 +156,7 @@ CCINT32 cc_trampoline(
 
 // 用于宿主向插件注入的服务接口，基础设施
 typedef struct service_table {
+    CCPLUGINHOSTAPI plugin;
     CCINT32(*color_print)(const char *pattern, ...);
     void*(*ccalloc)(void *old, CCUINT64 size, const char *comment);
     const char*(*get_comment)(void *ptr);

@@ -41,25 +41,25 @@ void test_dispatch_suite(TEST_REPORT *report)
     test_case(&suite, "PLG-DISPATCH-002", "拒绝非法接口索引");
     test_check(
         &suite,
-        cc_trampoline(NULL, 0, 0, NULL) != 0,
+        cc_plugin_dispatch(NULL, 0, 0, NULL) != 0,
         "PLG-DISPATCH-002",
         "空句柄不应调用成功"
     );
     test_check(
         &suite,
-        cc_trampoline(plugin, 1, 0, NULL) != 0,
+        cc_plugin_dispatch(plugin, 1, 0, NULL) != 0,
         "PLG-DISPATCH-002",
         "非法接口组不应调用成功"
     );
     test_check(
         &suite,
-        cc_trampoline(plugin, 0, 99, NULL) != 0,
+        cc_plugin_dispatch(plugin, 0, 99, NULL) != 0,
         "PLG-DISPATCH-002",
         "非法接口索引不应调用成功"
     );
     test_check(
         &suite,
-        cc_trampoline(plugin, 0, TEST_API_PROBE, NULL) != 0,
+        cc_plugin_dispatch(plugin, 0, TEST_API_PROBE, NULL) != 0,
         "PLG-DISPATCH-002",
         "空上下文不应被探测接口接受"
     );

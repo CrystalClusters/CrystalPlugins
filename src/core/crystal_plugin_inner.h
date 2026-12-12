@@ -13,23 +13,32 @@
 #include <crystal_plugins.h>
 #include <stdatomic.h>
 
-struct cc_plugin{
+typedef struct cc_plugin_runtime *CCPLUGIN_RUNTIME;
+struct cc_plugin_runtime
+{
 #ifdef CC_WINDOWS
     HMODULE plugin_lib;  //插件（动态库）的实际句柄
 #else
     void *plugin_lib;  //插件（动态库）的实际句柄
 #endif
 
-    _Atomic CCBOOL dying;  //卸载插件时需要将其置
-    _Atomic CCUINT64 counter;  //api引用计数器，只有当计数器归零时可以热重载插件
-    CCBOOL reload; //当此值为真时，中间人函数不得开启新的api调用
     char *path;  //用于存储插件在文件系统中的保存位置
-    CCLock lock;  //必要的时候通过锁阻断新的API调用（热重载）
     CCHOST_CTX context;
-    // 插件须有的接口
     PLUGIN_INIT plugin_init;
     PLUGIN_CLEAR plugin_clear;
     PLUGIN_MOVE plugin_move;
+};
+
+struct cc_plugin
+{
+    _Atomic CCBOOL dying;  //插件释放开始标志
+    _Atomic CCUINT64 counter;  //当前活动的插件接口调用数
+    CCBOOL reload;  //热重载期间阻止新的接口调用
+    CCLock lock;  //保护状态迁移和运行时指针
+    CCPLUGIN *depends_items;  //深拷贝的依赖句柄数组
+    CCPLUGINDEPENDS depends_storage;  //托管的依赖列表快照
+    CCBOOL has_depends;  //是否持有依赖列表快照
+    CCPLUGIN_RUNTIME runtime;  //当前可替换的插件运行时
 };
 
 /**
@@ -41,7 +50,7 @@ CCINT32 append_string(char **src, const char *append);
  */
 char* concatenate_path(const char *path, const char *argv);
 
-CCINT32 _inner_load_lib_(CCPLUGIN plugin);
-void _inner_clear_lib_(CCPLUGIN plugin);
+CCINT32 _inner_load_lib_(CCPLUGIN_RUNTIME runtime);
+void _inner_clear_lib_(CCPLUGIN_RUNTIME runtime);
 
 #endif

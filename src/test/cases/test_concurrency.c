@@ -21,7 +21,7 @@ typedef struct concurrent_delay
 typedef struct concurrent_reload
 {
     CCPLUGIN old_plugin;
-    CCPLUGIN new_plugin;
+    CCINT32 result;
     _Atomic CCBOOL done;
 } CONCURRENT_RELOAD;
 
@@ -37,7 +37,7 @@ static void concurrent_reload_call(void *data, CCThread id)
 {
     CC_UNUSED(id);
     CONCURRENT_RELOAD *reload = (CONCURRENT_RELOAD *)data;
-    reload->new_plugin = test_reload_fixture(
+    reload->result = test_reload_fixture(
         reload->old_plugin, "lifecycle_v2", 0
     );
     atomic_store_explicit(&reload->done, CCTRUE, memory_order_release);
@@ -88,24 +88,24 @@ void test_concurrency_suite(TEST_REPORT *report)
         "PLG-CONC-001",
         "在途调用没有完成"
     );
-    test_check(
-        &suite, reload.new_plugin != NULL,
+    test_check_u64(
+        &suite, reload.result, CC_PLUGIN_OK,
         "PLG-CONC-001", "并发热重载失败"
     );
-    if (reload.new_plugin)
+    if (reload.result == CC_PLUGIN_OK)
     {
         probe = (TEST_PROBE_CTX){ 0 };
         test_check_u64(
-            &suite, test_probe(reload.new_plugin, &probe), 0,
-            "PLG-CONC-001", "新插件接口调用失败"
+            &suite, test_probe(plugin, &probe), 0,
+            "PLG-CONC-001", "原地重载后接口调用失败"
         );
         test_check_u64(
             &suite, probe.marker, 2,
             "PLG-CONC-001", "并发热重载没有切换到新版本"
         );
         test_check_u64(
-            &suite, cc_plugin_release(reload.new_plugin), 0,
-            "PLG-CONC-001", "新插件释放失败"
+            &suite, cc_plugin_release(plugin), 0,
+            "PLG-CONC-001", "重载后插件释放失败"
         );
     }
 
@@ -137,15 +137,15 @@ void test_concurrency_suite(TEST_REPORT *report)
 
         cc_thread_wait(reload_thread, 0);
         cc_thread_wait(delay_thread, 0);
-        test_check(
-            &suite, reload.new_plugin != NULL,
+        test_check_u64(
+            &suite, reload.result, CC_PLUGIN_OK,
             "PLG-CONC-002", "并发热重载失败"
         );
-        if (reload.new_plugin)
+        if (reload.result == CC_PLUGIN_OK)
         {
             test_check_u64(
-                &suite, cc_plugin_release(reload.new_plugin), 0,
-                "PLG-CONC-002", "新插件释放失败"
+                &suite, cc_plugin_release(plugin), 0,
+                "PLG-CONC-002", "重载后插件释放失败"
             );
         }
     }

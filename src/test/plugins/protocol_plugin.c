@@ -7,9 +7,13 @@
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 
-#include "fixture_protocol.h"
-
+#include <crystal_plugins.h>
 #include <stdatomic.h>
+
+static CCHOSTSERVICETABLE services;
+
+#define CC_CALL_PLUGIN_API services.plugin.dispatch
+#include "fixture_protocol.h"
 
 #ifndef TEST_PLUGIN_VERSION
 #define TEST_PLUGIN_VERSION 1
@@ -35,19 +39,16 @@
 #define TEST_INVALID_API 0
 #endif
 
-#ifdef CC_WINDOWS
-#define TEST_API __declspec(dllexport)
-#else
-#define TEST_API __attribute__((visibility("default")))
-#endif
-
-static CCHOSTSERVICETABLE services;
 static TEST_PLUGIN_STATE state;
 static _Atomic CCUINT64 call_count;
+static CCPLUGIN dependency_plugin;
 
 static void fixture_register(CCHOST_CTX *host_context)
 {
     services = host_context->services;
+    dependency_plugin = NULL;
+    if (host_context->depends && host_context->depends->depends_count)
+        dependency_plugin = host_context->depends->depends[0];
     host_context->inf.plugin_name = TEST_PLUGIN_NAME;
     host_context->inf.plugin_ver_major = 1;
     host_context->inf.plugin_ver_minor = TEST_PLUGIN_VERSION;
@@ -84,6 +85,19 @@ static CCINT32 fixture_delay(void *context)
     return 0;
 }
 
+static CCINT32 fixture_dependency(void *context)
+{
+    if (!context) return 1;
+    if (!dependency_plugin || !services.plugin.dispatch) return 2;
+
+    TEST_DEPENDENCY_CTX *dependency = (TEST_DEPENDENCY_CTX *)context;
+    TEST_PROBE_CTX probe = { 0 };
+    CCINT32 result = fixture_call_probe(dependency_plugin, &probe);
+    dependency->marker = probe.marker;
+    dependency->value = probe.value;
+    return result;
+}
+
 static CCPLUGINAPI apis[] = {
     {
         .name = "Probe",
@@ -96,18 +110,22 @@ static CCPLUGINAPI apis[] = {
     {
         .name = "Delay",
         .api = fixture_delay
+    },
+    {
+        .name = "Dependency",
+        .api = fixture_dependency
     }
 };
 
 static CCAPIGROUP groups[] = {
     {
         .prop = TEST_GROUP_PROP,
-        .api_count = 3,
+        .api_count = 4,
         .apis = apis
     }
 };
 
-TEST_API CCINT32 plugin_init(CCHOST_CTX *host_context)
+CCAPI CCINT32 plugin_init(CCHOST_CTX *host_context)
 {
     if (!host_context) return 1;
     state.marker = TEST_PLUGIN_VERSION;
@@ -123,17 +141,18 @@ TEST_API CCINT32 plugin_init(CCHOST_CTX *host_context)
 }
 
 #if TEST_HAS_CLEAR
-TEST_API void plugin_clear(void)
+CCAPI void plugin_clear(void)
 {
     state.marker = 0;
     state.value = 0;
     state.move_count = 0;
     atomic_store_explicit(&call_count, 0, memory_order_release);
+    dependency_plugin = NULL;
 }
 #endif
 
 #if TEST_HAS_MOVE
-TEST_API CCINT32 plugin_move(CCHOST_CTX *host_context, void *old_data)
+CCAPI CCINT32 plugin_move(CCHOST_CTX *host_context, void *old_data)
 {
     if (!host_context) return 1;
     if (TEST_MOVE_FAIL) return 2;

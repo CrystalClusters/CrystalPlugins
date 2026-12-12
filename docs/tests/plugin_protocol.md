@@ -22,6 +22,15 @@
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
 
+## PLG-IMPORT-003 复用脏内存块时句柄与上下文正常清零
+
+- 状态：自动
+- 前置：`lifecycle_v1.plg` 已构建
+- 步骤：通过 `ccalloc` 申请并写满非零字节的内存块后释放回空闲链表，随后加载插件、调用探测接口并释放插件
+- 预期：句柄状态与宿主上下文输出字段均已清零，加载、分发与释放全部成功
+- 代码：[test_import.c](../../src/test/cases/test_import.c)
+- 平台：Windows、Linux
+
 ## PLG-DISPATCH-001 调用接口并传递上下文
 
 - 状态：自动
@@ -38,6 +47,24 @@
 - 步骤：使用空句柄、非法接口组、非法接口索引和空上下文调用
 - 预期：全部返回非零值，且不执行合法接口
 - 代码：[test_dispatch.c](../../src/test/cases/test_dispatch.c)
+- 平台：Windows、Linux
+
+## PLG-DEPEND-001 依赖方通过服务表调用原地重载插件
+
+- 状态：自动
+- 前置：`lifecycle_v1.plg`、`lifecycle_v2.plg` 与 `dependent.plg` 已构建
+- 步骤：加载插件 A 和依赖 A 的插件 B，通过 B 调用 A，然后原地热重载 A 并再次通过 B 调用
+- 预期：A 的句柄地址不变，B 通过同一句柄分别看到 A 的 v1 和 v2 实现
+- 代码：[test_dependency.c](../../src/test/cases/test_dependency.c)
+- 平台：Windows、Linux
+
+## PLG-DEPEND-002 栈上依赖描述失效后依赖插件自身热重载
+
+- 状态：自动
+- 前置：`lifecycle_v1.plg`、`dependent.plg` 与 `future_v9.plg` 已构建
+- 步骤：在子函数栈帧上构造 `CCPLUGINDEPENDS` 加载依赖插件 B，返回后覆盖栈内存，随后将 B 原地热重载到 `future_v9` 并继续调用依赖接口
+- 预期：加载器托管的依赖快照保持有效，B 热重载成功且仍能正常调用插件 A
+- 代码：[test_dependency.c](../../src/test/cases/test_dependency.c)
 - 平台：Windows、Linux
 
 ## PLG-RELEASE-001 正常释放插件
@@ -63,7 +90,7 @@
 - 状态：自动
 - 前置：`lifecycle_v1.plg` 与 `lifecycle_v2.plg` 已构建
 - 步骤：在 v1 设置状态值，然后热重载到 v2
-- 预期：返回新句柄，版本变为 v2，状态值保留，迁移次数为 `1`
+- 预期：返回 `CC_PLUGIN_OK`，原句柄切换到 v2，状态值保留，迁移次数为 `1`
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)
 - 平台：Windows、Linux
 
@@ -72,7 +99,7 @@
 - 状态：自动
 - 前置：旧插件可迁移，`move_fail.plg` 已构建
 - 步骤：尝试热重载到迁移失败插件
-- 预期：返回 `NULL`，旧句柄仍可调用，状态未被破坏
+- 预期：返回非零错误码，旧句柄仍可调用，状态未被破坏
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)
 - 平台：Windows、Linux
 
@@ -81,7 +108,7 @@
 - 状态：自动
 - 前置：插件延迟接口可用
 - 步骤：延迟调用进行中时，以 5 ms 超时发起热重载
-- 预期：热重载返回 `NULL`，在途调用结束后旧插件恢复可调用
+- 预期：热重载返回非零错误码，在途调用结束后旧插件恢复可调用
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)
 - 平台：Windows、Linux
 
@@ -90,7 +117,7 @@
 - 状态：自动
 - 前置：`future_v9.plg` 与 `lifecycle_v2.plg` 已构建
 - 步骤：从状态版本 9 的插件热重载到只识别旧版本的 v2 插件
-- 预期：新插件主动拒绝迁移并输出提示，返回 `NULL`，旧句柄保持有效
+- 预期：新插件主动拒绝迁移并输出提示，返回非零错误码，旧句柄保持有效
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)
 - 平台：Windows、Linux
 
@@ -108,7 +135,7 @@
 - 状态：自动
 - 前置：插件延迟接口可用
 - 步骤：延迟调用进行中时启动热重载，然后尝试释放旧句柄
-- 预期：释放返回非零，热重载完成后新句柄可正常释放
+- 预期：释放返回非零，热重载完成后原句柄可正常释放
 - 代码：[test_concurrency.c](../../src/test/cases/test_concurrency.c)
 - 平台：Windows、Linux
 
@@ -135,7 +162,7 @@
 - 状态：自动
 - 前置：`no_move.plg` 已构建
 - 步骤：尝试热重载未导出 `plugin_move` 的插件
-- 预期：返回 `NULL`，旧插件保持有效
+- 预期：返回非零错误码，旧插件保持有效
 - 代码：[test_invalid.c](../../src/test/cases/test_invalid.c)
 - 平台：Windows、Linux
 
@@ -144,6 +171,15 @@
 - 状态：自动
 - 前置：`restricted.plg` 已构建
 - 步骤：尝试热重载接口组 `prop = 1` 的插件
-- 预期：返回 `NULL`，旧插件保持有效
+- 预期：返回非零错误码，旧插件保持有效
+- 代码：[test_invalid.c](../../src/test/cases/test_invalid.c)
+- 平台：Windows、Linux
+
+## PLG-INVALID-005 拒绝空依赖数组的非法依赖描述
+
+- 状态：自动
+- 前置：`dependent.plg` 已构建
+- 步骤：传入 `depends_count > 0` 但 `depends = NULL` 的依赖描述导入插件
+- 预期：返回 `NULL`
 - 代码：[test_invalid.c](../../src/test/cases/test_invalid.c)
 - 平台：Windows、Linux

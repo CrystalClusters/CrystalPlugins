@@ -123,53 +123,53 @@ typedef union plugin_symbol
     PLUGIN_MOVE plugin_move;
 } PLUGIN_SYMBOL;
 
-CCINT32 _inner_load_lib_(CCPLUGIN plugin)
+CCINT32 _inner_load_lib_(CCPLUGIN_RUNTIME runtime)
 {
     PLUGIN_SYMBOL symbol;
     #ifdef CC_WINDOWS
-    plugin->plugin_lib = LoadLibraryA(plugin->path);
-    if (!plugin->plugin_lib) goto FailedtoLoadLib;
+    runtime->plugin_lib = LoadLibraryA(runtime->path);
+    if (!runtime->plugin_lib) goto FailedtoLoadLib;
     #else
-    plugin->plugin_lib = dlopen(plugin->path, RTLD_LAZY);
-    if (!plugin->plugin_lib) goto FailedtoLoadLib;
+    runtime->plugin_lib = dlopen(runtime->path, RTLD_LAZY);
+    if (!runtime->plugin_lib) goto FailedtoLoadLib;
     #endif
     // 加载必要接口
-    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_init");
-    plugin->plugin_init = symbol.plugin_init;
-    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_clear");
-    plugin->plugin_clear = symbol.plugin_clear;
-    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_move");
-    plugin->plugin_move = symbol.plugin_move;
-    if (!plugin->plugin_init)
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(runtime->plugin_lib, "plugin_init");
+    runtime->plugin_init = symbol.plugin_init;
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(runtime->plugin_lib, "plugin_clear");
+    runtime->plugin_clear = symbol.plugin_clear;
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(runtime->plugin_lib, "plugin_move");
+    runtime->plugin_move = symbol.plugin_move;
+    if (!runtime->plugin_init)
     {
         color_print(
             CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
             "未找到插件'%s'的初始化接口。\n",
-            plugin->path
+            runtime->path
         );
         goto FailedtoLoadAPI;
     }
-    if (!plugin->plugin_clear)
+    if (!runtime->plugin_clear)
     {
         color_print(
             CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
             "未找到插件'%s'的清理接口。\n",
-            plugin->path
+            runtime->path
         );
         goto FailedtoLoadAPI;
     }
     return 0;
 FailedtoLoadAPI:
-    _inner_clear_lib_(plugin);
+    _inner_clear_lib_(runtime);
 FailedtoLoadLib:
     return 1;
 }
 
-void _inner_clear_lib_(CCPLUGIN plugin)
+void _inner_clear_lib_(CCPLUGIN_RUNTIME runtime)
 {
     #ifdef CC_WINDOWS
-    FreeLibrary(plugin->plugin_lib);
+    FreeLibrary(runtime->plugin_lib);
     #else
-    dlclose(plugin->plugin_lib);
+    dlclose(runtime->plugin_lib);
     #endif
 }

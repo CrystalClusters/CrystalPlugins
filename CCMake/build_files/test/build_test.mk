@@ -150,6 +150,11 @@ func build_test(bool header_updated) -> void
         {"-DTEST_PLUGIN_VERSION=7", "-DTEST_INVALID_API=1"},
         header_updated
     );
+    build_protocol_plugin(
+        "dependent",
+        {"-DTEST_PLUGIN_VERSION=8", "-DTEST_DEPENDENT=1"},
+        header_updated
+    );
 
     build_protocol_test_runner(header_updated);
 }

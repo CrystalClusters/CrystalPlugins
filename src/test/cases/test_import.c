@@ -64,6 +64,34 @@ void test_import_suite(TEST_REPORT *report)
         "PLG-IMPORT-002", "不存在的插件不应加载成功"
     );
 
+    test_case(&suite, "PLG-IMPORT-003", "复用脏内存块时句柄与上下文正常清零");
+    void *dirty_small = ccalloc(NULL, 64, "脏句柄块");
+    void *dirty_large = ccalloc(NULL, sizeof(CCHOST_CTX) + 64, "脏运行时块");
+    if (dirty_small)
+    {
+        memset(dirty_small, 0xFF, 64);
+        ccalloc(dirty_small, 0, NULL);
+    }
+    if (dirty_large)
+    {
+        memset(dirty_large, 0xFF, sizeof(CCHOST_CTX) + 64);
+        ccalloc(dirty_large, 0, NULL);
+    }
+    plugin = test_import_fixture("lifecycle_v1");
+    test_check(&suite, plugin != NULL, "PLG-IMPORT-003", "脏块复用后加载失败");
+    if (plugin)
+    {
+        probe = (TEST_PROBE_CTX){ 0 };
+        test_check_u64(
+            &suite, test_probe(plugin, &probe), 0,
+            "PLG-IMPORT-003", "脏块复用后接口分发失败"
+        );
+        test_check_u64(
+            &suite, cc_plugin_release(plugin), 0,
+            "PLG-IMPORT-003", "脏块复用后插件释放失败"
+        );
+    }
+
     test_suite_result("IMPORT", &suite);
     report->checks += suite.checks;
     report->failures += suite.failures;

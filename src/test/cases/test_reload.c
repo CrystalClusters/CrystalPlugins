@@ -45,14 +45,14 @@ void test_reload_suite(TEST_REPORT *report)
         &suite, test_set_value(plugin, 77), 0,
         "PLG-RELOAD-001", "设置迁移状态失败"
     );
-    CCPLUGIN new_plugin = test_reload_fixture(
+    CCINT32 reload_result = test_reload_fixture(
         plugin, "lifecycle_v2", 1000
     );
-    test_check(
-        &suite, new_plugin != NULL,
+    test_check_u64(
+        &suite, reload_result, CC_PLUGIN_OK,
         "PLG-RELOAD-001", "插件热重载失败"
     );
-    if (!new_plugin)
+    if (reload_result != CC_PLUGIN_OK)
     {
         test_check_u64(
             &suite, cc_plugin_release(plugin), 0,
@@ -66,8 +66,8 @@ void test_reload_suite(TEST_REPORT *report)
 
     TEST_PROBE_CTX probe = { 0 };
     test_check_u64(
-        &suite, test_probe(new_plugin, &probe), 0,
-        "PLG-RELOAD-001", "新插件接口调用失败"
+        &suite, test_probe(plugin, &probe), 0,
+        "PLG-RELOAD-001", "原地重载后接口调用失败"
     );
     test_check_u64(
         &suite, probe.marker, 2,
@@ -82,8 +82,8 @@ void test_reload_suite(TEST_REPORT *report)
         "PLG-RELOAD-001", "状态迁移次数不正确"
     );
     test_check_u64(
-        &suite, cc_plugin_release(new_plugin), 0,
-        "PLG-RELOAD-001", "新插件释放失败"
+        &suite, cc_plugin_release(plugin), 0,
+        "PLG-RELOAD-001", "重载后插件释放失败"
     );
 
     test_case(&suite, "PLG-RELOAD-002", "迁移失败时保留旧插件");
@@ -95,10 +95,10 @@ void test_reload_suite(TEST_REPORT *report)
             &suite, test_set_value(plugin, 55), 0,
             "PLG-RELOAD-002", "设置旧状态失败"
         );
-        new_plugin = test_reload_fixture(plugin, "move_fail", 1000);
+        reload_result = test_reload_fixture(plugin, "move_fail", 1000);
         test_check(
-            &suite, new_plugin == NULL,
-            "PLG-RELOAD-002", "迁移失败不应返回新插件"
+            &suite, reload_result != CC_PLUGIN_OK,
+            "PLG-RELOAD-002", "迁移失败应返回错误"
         );
         probe = (TEST_PROBE_CTX){ 0 };
         test_check_u64(
@@ -127,10 +127,10 @@ void test_reload_suite(TEST_REPORT *report)
         CCThread thread = cc_thread_create(reload_delay_call, &call);
         ccsleep(10000);
 
-        new_plugin = test_reload_fixture(plugin, "lifecycle_v2", 5);
+        reload_result = test_reload_fixture(plugin, "lifecycle_v2", 5);
         test_check(
-            &suite, new_plugin == NULL,
-            "PLG-RELOAD-003", "排空超时不应返回新插件"
+            &suite, reload_result != CC_PLUGIN_OK,
+            "PLG-RELOAD-003", "排空超时应返回错误"
         );
         cc_thread_wait(thread, 0);
 
@@ -154,10 +154,10 @@ void test_reload_suite(TEST_REPORT *report)
     test_check(&suite, plugin != NULL, "PLG-RELOAD-004", "插件加载失败");
     if (plugin)
     {
-        new_plugin = test_reload_fixture(plugin, "lifecycle_v2", 1000);
+        reload_result = test_reload_fixture(plugin, "lifecycle_v2", 1000);
         test_check(
-            &suite, new_plugin == NULL,
-            "PLG-RELOAD-004", "不兼容状态不应迁移成功"
+            &suite, reload_result != CC_PLUGIN_OK,
+            "PLG-RELOAD-004", "不兼容状态应返回错误"
         );
         probe = (TEST_PROBE_CTX){ 0 };
         test_check_u64(

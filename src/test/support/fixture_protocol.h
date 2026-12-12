@@ -12,13 +12,18 @@
 
 #include <crystal_plugins.h>
 
+#ifndef CC_CALL_PLUGIN_API
+#define CC_CALL_PLUGIN_API cc_plugin_dispatch
+#endif
+
 #define TEST_PLUGIN_NAME "ProtocolTestPlugin"
 
 enum test_api_index
 {
     TEST_API_PROBE = 0,
     TEST_API_SET_VALUE = 1,
-    TEST_API_DELAY = 2
+    TEST_API_DELAY = 2,
+    TEST_API_DEPENDENCY = 3
 };
 
 typedef struct test_plugin_state
@@ -45,5 +50,17 @@ typedef struct test_delay_context
 {
     CCUINT32 delay_us;
 } TEST_DELAY_CTX;
+
+typedef struct test_dependency_context
+{
+    CCUINT64 marker;
+    CCUINT64 value;
+} TEST_DEPENDENCY_CTX;
+
+static inline CCINT32
+fixture_call_probe(CCPLUGIN plugin, TEST_PROBE_CTX *probe)
+{
+    return CC_CALL_PLUGIN_API(plugin, 0, TEST_API_PROBE, probe);
+}
 
 #endif

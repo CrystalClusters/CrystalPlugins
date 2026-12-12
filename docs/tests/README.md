@@ -42,7 +42,8 @@ out/<平台>_bin/
     ├── no_move.plg
     ├── move_fail.plg
     ├── missing_clear.plg
-    └── invalid_api.plg
+    ├── invalid_api.plg
+    └── dependent.plg
 ```
 
 ## 执行
@@ -52,6 +53,7 @@ test.bat
 test.bat ALL
 test.bat IMPORT
 test.bat DISPATCH
+test.bat DEPENDENCY
 test.bat RELEASE
 test.bat RELOAD
 test.bat CONCURRENCY
@@ -63,6 +65,7 @@ bash test.sh
 bash test.sh ALL
 bash test.sh IMPORT
 bash test.sh DISPATCH
+bash test.sh DEPENDENCY
 bash test.sh RELEASE
 bash test.sh RELOAD
 bash test.sh CONCURRENCY
@@ -83,6 +86,7 @@ bash test.sh INVALID
 | `move_fail` | 状态迁移返回失败 |
 | `missing_clear` | 不导出 `plugin_clear` |
 | `invalid_api` | 注册无效接口表 |
+| `dependent` | 通过注入服务表调用依赖插件 |
 
 所有插件由 [protocol_plugin.c](../../src/test/plugins/protocol_plugin.c) 使用不同编译参数生成。插件源码根和测试程序源码根完全隔离，不会把 fixture 插件链接进测试程序。
 

@@ -43,7 +43,7 @@ void test_invalid_suite(TEST_REPORT *report)
     {
         test_check(
             &suite,
-            test_reload_fixture(plugin, "lifecycle_v2", 1000) == NULL,
+            test_reload_fixture(plugin, "lifecycle_v2", 1000) != CC_PLUGIN_OK,
             "PLG-INVALID-003",
             "不可迁移插件不应热重载"
         );
@@ -63,7 +63,7 @@ void test_invalid_suite(TEST_REPORT *report)
     {
         test_check(
             &suite,
-            test_reload_fixture(plugin, "lifecycle_v2", 1000) == NULL,
+            test_reload_fixture(plugin, "lifecycle_v2", 1000) != CC_PLUGIN_OK,
             "PLG-INVALID-004",
             "prop=1 的插件不应热重载"
         );
@@ -72,6 +72,17 @@ void test_invalid_suite(TEST_REPORT *report)
             "PLG-INVALID-004", "旧插件释放失败"
         );
     }
+
+    test_case(&suite, "PLG-INVALID-005", "拒绝空依赖数组的非法依赖描述");
+    CCPLUGINDEPENDS invalid_depends = {
+        .depends_count = 1,
+        .depends = NULL
+    };
+    plugin = test_import_fixture_depends("dependent", &invalid_depends);
+    test_check(
+        &suite, plugin == NULL,
+        "PLG-INVALID-005", "空依赖数组不应导入成功"
+    );
 
     test_suite_result("INVALID", &suite);
     report->checks += suite.checks;

@@ -17,10 +17,20 @@ CCPLUGIN test_import_fixture(const char *name)
 {
     char path[256];
     snprintf(path, sizeof(path), "test_plugins/%s.plg", name);
-    return cc_plugin_imoprt(path, test_argv0, NULL);
+    return cc_plugin_import(path, test_argv0, NULL);
 }
 
-CCPLUGIN test_reload_fixture(
+CCPLUGIN test_import_fixture_depends(
+    const char *name,
+    CCPLUGINDEPENDS *depends
+)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "test_plugins/%s.plg", name);
+    return cc_plugin_import(path, test_argv0, depends);
+}
+
+CCINT32 test_reload_fixture(
     CCPLUGIN plugin,
     const char *name,
     CCUINT32 timeout_ms
@@ -36,7 +46,7 @@ CCINT32 test_probe(
     TEST_PROBE_CTX *probe
 )
 {
-    return cc_trampoline(plugin, 0, TEST_API_PROBE, probe);
+    return fixture_call_probe(plugin, probe);
 }
 
 CCINT32 test_set_value(CCPLUGIN plugin, CCUINT64 value)
@@ -44,7 +54,7 @@ CCINT32 test_set_value(CCPLUGIN plugin, CCUINT64 value)
     TEST_SET_VALUE_CTX context = {
         .value = value
     };
-    return cc_trampoline(plugin, 0, TEST_API_SET_VALUE, &context);
+    return cc_plugin_dispatch(plugin, 0, TEST_API_SET_VALUE, &context);
 }
 
 CCINT32 test_delay(CCPLUGIN plugin, CCUINT32 delay_us)
@@ -52,5 +62,15 @@ CCINT32 test_delay(CCPLUGIN plugin, CCUINT32 delay_us)
     TEST_DELAY_CTX context = {
         .delay_us = delay_us
     };
-    return cc_trampoline(plugin, 0, TEST_API_DELAY, &context);
+    return cc_plugin_dispatch(plugin, 0, TEST_API_DELAY, &context);
+}
+
+CCINT32 test_dependency_value(
+    CCPLUGIN plugin,
+    TEST_DEPENDENCY_CTX *dependency
+)
+{
+    return cc_plugin_dispatch(
+        plugin, 0, TEST_API_DEPENDENCY, dependency
+    );
 }

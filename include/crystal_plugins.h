@@ -20,6 +20,7 @@
 #include <Windows.h>
 #else
 #include <unistd.h>
+#include <dlfcn.h>
 #endif
 
 typedef struct cc_plugin *CCPLUGIN;

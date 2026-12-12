@@ -17,7 +17,7 @@ struct cc_plugin{
 #ifdef CC_WINDOWS
     HMODULE plugin_lib;  //插件（动态库）的实际句柄
 #else
-    CRLVOID plugin_lib;  //插件（动态库）的实际句柄
+    void *plugin_lib;  //插件（动态库）的实际句柄
 #endif
 
     _Atomic CCBOOL dying;  //卸载插件时需要将其置

@@ -142,12 +142,20 @@ CCINT32 _inner_load_lib_(CCPLUGIN plugin)
     plugin->plugin_move = symbol.plugin_move;
     if (!plugin->plugin_init)
     {
-        color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "未找到插件'%s'的初始化接口", plugin->path);
+        color_print(
+            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
+            "未找到插件'%s'的初始化接口。\n",
+            plugin->path
+        );
         goto FailedtoLoadAPI;
     }
     if (!plugin->plugin_clear)
     {
-        color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "未找到插件'%s'的清理接口", plugin->path);
+        color_print(
+            CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
+            "未找到插件'%s'的清理接口。\n",
+            plugin->path
+        );
         goto FailedtoLoadAPI;
     }
     return 0;

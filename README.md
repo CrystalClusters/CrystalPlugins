@@ -31,3 +31,21 @@
 ## 代码编写规范
 
 参照：[代码编写规范](https://github.com/CrystalClusters/CrystalStd/blob/main/docs/%E4%BB%A3%E7%A0%81%E9%A3%8E%E6%A0%BC%E6%8C%87%E5%8D%97.md)
+
+## 测试
+
+测试构建包含在正常构建流程中：
+
+```bat
+build.bat
+test.bat
+test.bat RELOAD
+```
+
+```bash
+bash build.sh
+bash test.sh
+bash test.sh RELOAD
+```
+
+测试覆盖插件协议本身，不覆盖后续业务插件。用例与目录说明见 [测试文档](docs/tests/README.md)。

@@ -64,6 +64,7 @@ CCPLUGININFO cc_plugin_info(CCPLUGIN plugin);
 /**
  * 热重载插件并迁移旧插件状态
  * 成功时返回新句柄并释放旧句柄；失败时原句柄保持有效。
+ * 接口兼容性不在重载时校验，由新插件的 plugin_move 自行判断。
  */
 CCPLUGIN cc_plugin_reload(
     const char *path,

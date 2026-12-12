@@ -149,14 +149,39 @@ static void _inner_destroy_plugin_(CCPLUGIN plugin)
     ccalloc(plugin, 0, NULL);
 }
 
+// 检测实际给出的接口是否为空
+// 防止调用空指针
+static CCBOOL _inner_validate_plugin_(CCPLUGIN plugin)
+{
+    if (!plugin->context.inf.plugin_name) return CCFALSE;
+    if (!plugin->context.api_group_count) return CCTRUE;
+    if (!plugin->context.api_groups) return CCFALSE;
+
+    for (CCUINT32 i = 0; i < plugin->context.api_group_count; i++)
+    {
+        CCAPIGROUP *group = &plugin->context.api_groups[i];
+        if (!group->api_count) continue;
+        if (!group->apis) return CCFALSE;
+        for (CCUINT32 j = 0; j < group->api_count; j++)
+        {
+            if (!group->apis[j].api) return CCFALSE;
+        }
+    }
+    return CCTRUE;
+}
+
 CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
 {
     CCPLUGIN plugin = _inner_create_plugin_(path, argv_0, depends);
     if (!plugin) return NULL;
     if (plugin->plugin_init(&plugin->context))
         goto FailedtoInitPlugin;
+    if (!_inner_validate_plugin_(plugin))
+        goto FailedtoValidatePlugin;
     return plugin;
 
+FailedtoValidatePlugin:
+    plugin->plugin_clear();
 FailedtoInitPlugin:
     _inner_destroy_plugin_(plugin);
     return NULL;

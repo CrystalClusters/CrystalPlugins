@@ -1,0 +1,70 @@
+/*
+ * @Author: Renascent Adore lizaterop@gmail.com
+ * @Date: 2026-12
+ * @LastEditors: Renascent Adore lizaterop@gmail.com
+ * @LastEditTime: 2026-12
+ * @Description: 插件加载与信息协议测试
+ * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
+ */
+
+#include "test_harness.h"
+#include "test_support.h"
+
+#include <string.h>
+
+void test_import_suite(TEST_REPORT *report)
+{
+    TEST_REPORT suite = { 0 };
+
+    test_case(&suite, "PLG-IMPORT-001", "加载并读取插件信息");
+    CCPLUGIN plugin = test_import_fixture("lifecycle_v1");
+    test_check(&suite, plugin != NULL, "PLG-IMPORT-001", "插件加载失败");
+    if (!plugin)
+    {
+        test_suite_result("IMPORT", &suite);
+        report->checks += suite.checks;
+        report->failures += suite.failures;
+        return;
+    }
+
+    CCPLUGININFO info = cc_plugin_info(plugin);
+    test_check(
+        &suite,
+        strcmp(info.plugin_name, TEST_PLUGIN_NAME) == 0,
+        "PLG-IMPORT-001",
+        "插件名称不正确"
+    );
+    test_check_u64(
+        &suite, info.plugin_ver_minor, 1,
+        "PLG-IMPORT-001", "插件版本不正确"
+    );
+
+    TEST_PROBE_CTX probe = { 0 };
+    test_check_u64(
+        &suite, test_probe(plugin, &probe), 0,
+        "PLG-IMPORT-001", "初始接口调用失败"
+    );
+    test_check_u64(
+        &suite, probe.marker, 1,
+        "PLG-IMPORT-001", "初始状态标记不正确"
+    );
+    test_check_u64(
+        &suite, probe.value, 0,
+        "PLG-IMPORT-001", "初始值不正确"
+    );
+    test_check_u64(
+        &suite, cc_plugin_release(plugin), 0,
+        "PLG-IMPORT-001", "插件释放失败"
+    );
+
+    test_case(&suite, "PLG-IMPORT-002", "拒绝不存在的插件路径");
+    plugin = test_import_fixture("missing_plugin");
+    test_check(
+        &suite, plugin == NULL,
+        "PLG-IMPORT-002", "不存在的插件不应加载成功"
+    );
+
+    test_suite_result("IMPORT", &suite);
+    report->checks += suite.checks;
+    report->failures += suite.failures;
+}

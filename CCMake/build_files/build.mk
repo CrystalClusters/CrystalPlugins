@@ -1,5 +1,6 @@
 @import func build_core from "build_core.mk";
 @import func build_demo from "build_demo.mk";
+@import func build_test from "test/build_test.mk";
 @import func conv_to_obj from "utilities.mk";
 
 func check_config() -> bool {
@@ -64,6 +65,8 @@ func main() -> void {
         echo("检测到头文件更新，重新编译全部源文件。");
     // 编译插件内核
     build_core(header_updated);
+    // 编译协议测试
+    build_test(header_updated);
     // 编译演示
     build_demo(header_updated);
 }

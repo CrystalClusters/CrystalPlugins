@@ -3,8 +3,8 @@
  * @Date: 2026-11
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 
- * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved. 
+ * @Description:
+ * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 
 #ifndef _INCLUDE_CRYSTAL_PLUGINS_H_
@@ -62,11 +62,21 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin);
  */
 CCPLUGININFO cc_plugin_info(CCPLUGIN plugin);
 /**
+ * 热重载插件并迁移旧插件状态
+ * 成功时返回新句柄并释放旧句柄；失败时原句柄保持有效。
+ */
+CCPLUGIN cc_plugin_reload(
+    const char *path,
+    const char *argv_0,
+    CCPLUGIN old_plugin,
+    CCUINT32 timeout_ms
+);
+/**
  * 中间人函数，根据接口组索引和组内索引调用插件接口
  * 插件释放开始后拒绝新的调用。
  * 调用期间插件句柄必须有效。
  */
-CCINT32 CRTrampolineDispatch(
+CCINT32 cc_trampoline(
     CCPLUGIN plugin,
     CCUINT32 group_index,
     CCUINT32 api_index,
@@ -190,6 +200,7 @@ typedef struct cr_plugin_api
 } CCPLUGINAPI;
 
 typedef struct crystal_api_group{
+    CCUINT64 prop;  // 0：允许热重载；1：限制热重载
     CCUINT32 api_count;
     CCPLUGINAPI *apis;
 } CCAPIGROUP;
@@ -216,6 +227,9 @@ typedef struct cc_host_context{
 // 插件须有的接口的定义
 typedef CCINT32(*PLUGIN_INIT)(CCHOST_CTX *p_host_context);
 typedef void(*PLUGIN_CLEAR)(void);
-typedef CCINT32(*PLUGIN_MOVE)(void *old_data);
+typedef CCINT32(*PLUGIN_MOVE)(
+    CCHOST_CTX *p_host_context,
+    void *old_data
+);
 
 #endif

@@ -16,7 +16,7 @@
 
 ## 依赖项
 
-[CCMake(Crystal Cluster Make)](https://github.com/CrystalClusters/CCMake)
+[CCMake](https://github.com/CrystalClusters/CCMake)
 [CrystalStd](https://github.com/CrystalClusters/CrystalStd)
 
 上述两个依赖项均为Crystal Clusters组织内项目：
@@ -27,3 +27,7 @@
 ## 水晶簇插件协议
 
 见文档：[水晶簇插件协议](docs/水晶簇插件协议.md)
+
+## 代码编写规范
+
+参照：[代码编写规范](https://github.com/CrystalClusters/CrystalStd/blob/main/docs/%E4%BB%A3%E7%A0%81%E9%A3%8E%E6%A0%BC%E6%8C%87%E5%8D%97.md)

@@ -4,7 +4,7 @@
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
  * @Description: 工具函数，封装部分跨平台细节
- * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved. 
+ * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 
 #include "crystal_plugin_inner.h"
@@ -18,7 +18,7 @@ CCINT32 append_string(char **src, const char *append)
 
     CCUINT32 src_len = 0;
     CCUINT32 append_len = 0;
-    
+
     // 计算后字符串长度
     while (append[append_len] != '\0') append_len++;
     // 处理前字符串指针为NULL的情况（降级为strcpy）
@@ -35,7 +35,7 @@ CCINT32 append_string(char **src, const char *append)
         }
 
         // 复制后字符串
-        for (CCINT32 i = 0; i < append_len; i++)
+        for (CCUINT32 i = 0; i < append_len; i++)
             new_str[i] = append[i];
         new_str[append_len] = '\0';
 
@@ -57,10 +57,10 @@ CCINT32 append_string(char **src, const char *append)
     }
 
     // 复制原字符串
-    for (CCINT32 i = 0; i < src_len; i++)
+    for (CCUINT32 i = 0; i < src_len; i++)
         new_str[i] = (*src)[i];
     // 追加新字符串
-    for (CCINT32 i = 0; i < append_len; i++)
+    for (CCUINT32 i = 0; i < append_len; i++)
         new_str[src_len + i] = append[i];
     // 添加终止符
     new_str[src_len + append_len] = '\0';
@@ -115,8 +115,17 @@ char* concatenate_path(const char *path, const char *argv)
 #  define CC_GET_PROC_ADDRESS(lib, name) dlsym(lib, name)
 #endif
 
+typedef union plugin_symbol
+{
+    void *address;
+    PLUGIN_INIT plugin_init;
+    PLUGIN_CLEAR plugin_clear;
+    PLUGIN_MOVE plugin_move;
+} PLUGIN_SYMBOL;
+
 CCINT32 _inner_load_lib_(CCPLUGIN plugin)
 {
+    PLUGIN_SYMBOL symbol;
     #ifdef CC_WINDOWS
     plugin->plugin_lib = LoadLibraryA(plugin->path);
     if (!plugin->plugin_lib) goto FailedtoLoadLib;
@@ -125,9 +134,12 @@ CCINT32 _inner_load_lib_(CCPLUGIN plugin)
     if (!plugin->plugin_lib) goto FailedtoLoadLib;
     #endif
     // 加载必要接口
-    plugin->plugin_init = (PLUGIN_INIT)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_init");
-    plugin->plugin_clear = (PLUGIN_CLEAR)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_clear");
-    plugin->plugin_move = (PLUGIN_MOVE)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_move");
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_init");
+    plugin->plugin_init = symbol.plugin_init;
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_clear");
+    plugin->plugin_clear = symbol.plugin_clear;
+    symbol.address = (void *)CC_GET_PROC_ADDRESS(plugin->plugin_lib, "plugin_move");
+    plugin->plugin_move = symbol.plugin_move;
     if (!plugin->plugin_init)
     {
         color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "未找到插件'%s'的初始化接口", plugin->path);
@@ -138,9 +150,6 @@ CCINT32 _inner_load_lib_(CCPLUGIN plugin)
         color_print(CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT) "未找到插件'%s'的清理接口", plugin->path);
         goto FailedtoLoadAPI;
     }
-    // 只要没有迁移接口，就认为不允许热重载
-    if (plugin->plugin_move) plugin->allow_reload = CCTRUE;
-    else plugin->allow_reload = CCFALSE;
     return 0;
 FailedtoLoadAPI:
     _inner_clear_lib_(plugin);

@@ -4,12 +4,12 @@
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
  * @Description: 插件内核实现
- * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved. 
+ * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 
 #include "crystal_plugin_inner.h"
 
-const static CCHOSTSERVICETABLE services = {
+static const CCHOSTSERVICETABLE services = {
     .color_print = color_print,
     .ccalloc = ccalloc,
     .get_comment = get_comment,
@@ -90,82 +90,75 @@ const static CCHOSTSERVICETABLE services = {
     .cc_thread_wait = cc_thread_wait,
 };
 
-static CCINT32 _inner_init_plugin_(CCPLUGIN plugin, const char *argv_0)
+static CCPLUGIN _inner_create_plugin_(
+    const char *path,
+    const char *argv_0,
+    CCPLUGINDEPENDS *depends
+)
 {
-    // 初始化版本号
+    if (!path || !*path) return NULL;
+    CCPLUGIN plugin = ccalloc(
+        NULL, sizeof(*plugin), CC_DBG_REL_TAG("插件", NULL)
+    );
+    if (!plugin) goto FailedtoAllocPlugin;
+
+    char *true_path = NULL;
+#ifdef CR_ANDROID
+    append_string(&true_path, context._inner_get_internal_path_());
+    append_string(&true_path, "/plugins/");
+    append_string(&true_path, path);
+#else
+    if (argv_0)
+        true_path = concatenate_path(path, argv_0);
+    else
+        append_string(&true_path, path);
+#endif
+    if (!true_path) goto FailedtoCreatePath;
+
+    plugin->path = true_path;
+    atomic_init(&plugin->dying, CCFALSE);
+    atomic_init(&plugin->counter, 0);
     plugin->context.ver_major = CC_PLG_V_MAJOR;
     plugin->context.ver_minor = CC_PLG_V_MINOR;
     plugin->context.ver_build = CC_PLG_V_BUILD;
-    // 初始化服务接口表
     plugin->context.services = services;
-    // 保存可执行文件路径，供插件解析相对路径使用
+    plugin->context.depends = depends;
     plugin->context.argv_0 = argv_0;
-    CCINT32 back = plugin->plugin_init(&plugin->context);
-    if (back) goto FailedtoInitPlugin;
-    // 显式置位
-    atomic_init(&plugin->dying, CCFALSE);
     plugin->reload = CCFALSE;
-    return 0;
-FailedtoInitPlugin:
-    return 1;
+
+    if (_inner_load_lib_(plugin)) goto FailedtoLoadLib;
+    plugin->lock = cc_create_lock();
+    if (!plugin->lock) goto FailedtoCreateLock;
+    return plugin;
+
+FailedtoCreateLock:
+    _inner_clear_lib_(plugin);
+FailedtoLoadLib:
+    ccalloc(plugin->path, 0, NULL);
+FailedtoCreatePath:
+    ccalloc(plugin, 0, NULL);
+FailedtoAllocPlugin:
+    return NULL;
 }
 
-static void _inner_clear_plugin_(CCPLUGIN plugin)
+static void _inner_destroy_plugin_(CCPLUGIN plugin)
 {
-    plugin->plugin_clear();
+    _inner_clear_lib_(plugin);
+    cc_destroy_lock(plugin->lock);
+    ccalloc(plugin->path, 0, NULL);
+    ccalloc(plugin, 0, NULL);
 }
 
 CCPLUGIN cc_plugin_imoprt(const char *path, const char *argv_0, CCPLUGINDEPENDS *depends)
 {
-    CCPLUGIN plugin = ccalloc(NULL, sizeof(*plugin), CC_DBG_REL_TAG("插件", NULL));
+    CCPLUGIN plugin = _inner_create_plugin_(path, argv_0, depends);
     if (!plugin) return NULL;
-    // 初始化插件内容
-    char *back_str = NULL;
-#ifdef CR_ANDROID
-    append_string(&back_str, context._inner_get_internal_path_());
-    append_string(&back_str, "/plugins/");
-    append_string(&back_str, path);
-#else
-    back_str = concatenate_path(path, argv_0);
-#endif
-    if (!back_str)
-    {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件路径生成失败。\n");
-        goto FailedtoGenBackStr;
-    }
-    // 填入基本信息
-    plugin->path = back_str;
-    atomic_init(&plugin->dying, CCFALSE);
-    atomic_init(&plugin->counter, 0);
-    plugin->context.depends = depends;
-    // 加载对应动态库，同时载入必要的接口（协议强制要求有的函数接口，没有就表明插件不合规范）
-    if (_inner_load_lib_(plugin))
-    {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件加载失败。\n");
-        goto FailedtoLoadLib;
-    }
-    // 执行初始化
-    if (_inner_init_plugin_(plugin, argv_0))
-    {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件初始化失败。\n");
+    if (plugin->plugin_init(&plugin->context))
         goto FailedtoInitPlugin;
-    }
-    // 锁初始化
-    plugin->lock = cc_create_lock();
-    if (!plugin->lock)
-    {
-        color_print(CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "插件内锁初始化失败。\n");
-        goto FailedtoInitLock;
-    }
     return plugin;
-FailedtoInitLock:
-    _inner_clear_plugin_(plugin);
+
 FailedtoInitPlugin:
-    _inner_clear_lib_(plugin);
-FailedtoLoadLib:
-    ccalloc(back_str, 0, NULL);
-FailedtoGenBackStr:
-    ccalloc(plugin, 0, NULL);
+    _inner_destroy_plugin_(plugin);
     return NULL;
 }
 
@@ -174,7 +167,9 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin)
     if (!plugin) return 1;
 
     cc_lock(plugin->lock);
-    if (atomic_load_explicit(&plugin->dying, memory_order_acquire))
+    if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
+        plugin->reload
+    )
     {
         cc_unlock(plugin->lock);
         return 1;
@@ -197,10 +192,7 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin)
     }
     // 真正的清理
     plugin->plugin_clear();
-    _inner_clear_lib_(plugin);
-    cc_destroy_lock(plugin->lock);
-    ccalloc(plugin->path, 0, NULL);
-    ccalloc(plugin, 0, NULL);
+    _inner_destroy_plugin_(plugin);
     return 0;
 }
 
@@ -220,8 +212,82 @@ CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
     return info;
 }
 
+CCPLUGIN cc_plugin_reload(
+    const char *path,
+    const char *argv_0,
+    CCPLUGIN old_plugin,
+    CCUINT32 timeout_ms
+)
+{
+    if (!path || !old_plugin) return NULL;
+
+    cc_lock(old_plugin->lock);
+    if (atomic_load_explicit(&old_plugin->dying, memory_order_acquire) ||
+        old_plugin->reload ||
+        !old_plugin->plugin_move
+    )
+    {
+        goto FailedtoValidate;
+    }
+    if (old_plugin->context.api_group_count &&
+        !old_plugin->context.api_groups
+    )
+    {
+        goto FailedtoValidate;
+    }
+    for (CCUINT32 i = 0; i < old_plugin->context.api_group_count; i++)
+    {
+        if (old_plugin->context.api_groups[i].prop == 1)
+            goto FailedtoValidate;
+    }
+    old_plugin->reload = CCTRUE;
+    cc_unlock(old_plugin->lock);
+
+    CCUINT64 waited_us = 0;
+    CCUINT64 timeout_us = (CCUINT64)timeout_ms * 1000;
+    while (atomic_load_explicit(
+            &old_plugin->counter, memory_order_acquire
+        ) != 0
+    )
+    {
+        if (timeout_us && waited_us >= timeout_us)
+            goto FailedtoDrain;
+        ccsleep(1000);
+        waited_us += 1000;
+    }
+
+    CCPLUGIN new_plugin = _inner_create_plugin_(
+        path, argv_0, old_plugin->context.depends
+    );
+    if (!new_plugin) goto FailedtoCreateNewPlugin;
+    if (!new_plugin->plugin_move ||
+        new_plugin->plugin_move(
+            &new_plugin->context, old_plugin->context.move_context
+        ) != 0
+    )
+    {
+        goto FailedtoMoveState;
+    }
+
+    _inner_destroy_plugin_(old_plugin);
+    return new_plugin;
+
+FailedtoMoveState:
+    _inner_destroy_plugin_(new_plugin);
+FailedtoCreateNewPlugin:
+FailedtoDrain:
+    cc_lock(old_plugin->lock);
+    old_plugin->reload = CCFALSE;
+    cc_unlock(old_plugin->lock);
+    return NULL;
+
+FailedtoValidate:
+    cc_unlock(old_plugin->lock);
+    return NULL;
+}
+
 // 中间人函数
-CCINT32 CRTrampolineDispatch(CCPLUGIN plugin, CCUINT32 group_index, CCUINT32 api_index, void *trampoline_context)
+CCINT32 cc_trampoline(CCPLUGIN plugin, CCUINT32 group_index, CCUINT32 api_index, void *trampoline_context)
 {
     if (!plugin) return 1;
 

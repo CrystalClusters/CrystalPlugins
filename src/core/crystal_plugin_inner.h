@@ -13,6 +13,13 @@
 #include <crystal_plugins.h>
 #include <stdatomic.h>
 
+#ifdef CC_WINDOWS
+#include <Windows.h>
+#else
+#include <unistd.h>
+#include <dlfcn.h>
+#endif
+
 typedef struct cc_plugin_runtime *CCPLUGIN_RUNTIME;
 struct cc_plugin_runtime
 {
@@ -42,15 +49,11 @@ struct cc_plugin
 };
 
 /**
- * 用于追加字符串
+ * 解析插件路径（支持绝对路径与相对路径）
  */
-CCINT32 append_string(char **src, const char *append);
-/**
- * 用于拼接路径
- */
-char* concatenate_path(const char *path, const char *argv);
+char* _cc_plg_resolve_path_(const char *path, const char *argv);
 
-CCINT32 _inner_load_lib_(CCPLUGIN_RUNTIME runtime);
-void _inner_clear_lib_(CCPLUGIN_RUNTIME runtime);
+CCINT32 _cc_plg_load_lib_(CCPLUGIN_RUNTIME runtime);
+void _cc_plg_clear_lib_(CCPLUGIN_RUNTIME runtime);
 
 #endif

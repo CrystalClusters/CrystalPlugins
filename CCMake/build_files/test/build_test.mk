@@ -1,6 +1,8 @@
 @import func conv_to_obj from "../utilities.mk";
 @import func conv_to_include_flags from "../utilities.mk";
 @import func conv_to_lib_path_flags from "../utilities.mk";
+@import func get_build_flags from "../utilities.mk";
+@import func get_system_libs from "../utilities.mk";
 
 const string protocol_test_source = "src/test/plugins/protocol_plugin.c";
 const string protocol_test_plugin_dir = @{path.bin} + "test_plugins/";
@@ -27,7 +29,7 @@ func build_protocol_plugin(
     );
     command(
         @{toolchain.cc},
-        @{build_c_flags} +
+        get_build_flags() +
         {"-shared", protocol_test_source, "-o", output} +
         defines + include_flags
     );
@@ -50,6 +52,7 @@ func build_protocol_test_runner(bool header_updated) -> void
         }
     );
     list<string> lib_path_flags = conv_to_lib_path_flags(@{path.lib_path});
+    list<string> c_flags = get_build_flags();
     string core_lib = @{path.bin} + "libCrystalPlugins.a";
     string std_lib = @{path.lib_path[0]} + "/libCrystalStd.a";
     string output = @{path.bin} + protocol_test_name + @{app_suffix};
@@ -75,7 +78,7 @@ func build_protocol_test_runner(bool header_updated) -> void
         update = true;
         command(
             @{toolchain.cc},
-            @{build_c_flags} +
+            c_flags +
             {"-c", c_files[i], "-o", obj_files[i]} +
             include_flags
         );
@@ -89,15 +92,9 @@ func build_protocol_test_runner(bool header_updated) -> void
         return;
     }
 
-    list<string> system_libs = {};
-    if (host_info("os") == "windows")
-        system_libs = {"-lws2_32", "-liphlpapi"};
-    else
-        system_libs = {"-lpthread", "-ldl", "-lm"};
-
     command(
         @{toolchain.cc},
-        @{build_c_flags} +
+        c_flags +
         {"-o", output} +
         obj_files + lib_path_flags +
         {
@@ -106,7 +103,7 @@ func build_protocol_test_runner(bool header_updated) -> void
             "-lCrystalStd",
             "-Wl,--no-whole-archive"
         } +
-        system_libs
+        get_system_libs()
     );
     echo("生成测试程序 -> %s", output);
 }

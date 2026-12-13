@@ -10,14 +10,24 @@
 #ifndef _INCLUDE_CRYSTAL_PLUGINS_H_
 #define _INCLUDE_CRYSTAL_PLUGINS_H_
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <crystal_cluster.h>
+
+#ifdef __cplusplus
+#  ifdef CCBOOL
+#    undef CCBOOL
+#  endif
+#  define CCBOOL bool
+#endif
 
 #define CC_PLG_V_MAJOR 1
 #define CC_PLG_V_MINOR 0
 #define CC_PLG_V_BUILD 0
 
 #ifdef CC_WINDOWS
-#include <Windows.h>
 #ifndef CCAPI
 #  define CCAPI __declspec(dllexport)
 #endif
@@ -25,8 +35,6 @@
 #  define CCHID
 #endif
 #else
-#include <unistd.h>
-#include <dlfcn.h>
 #ifndef CCAPI
 #  define CCAPI __attribute__((visibility("default")))
 #endif
@@ -275,5 +283,9 @@ typedef CCINT32(*PLUGIN_MOVE)(
     CCHOST_CTX *p_host_context,
     void *old_data
 );
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

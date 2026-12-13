@@ -31,6 +31,15 @@
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
 
+## PLG-IMPORT-004 传入绝对路径时不受 `argv_0` 影响
+
+- 状态：自动
+- 前置：`lifecycle_v1.plg` 已构建
+- 步骤：将测试插件路径解析为绝对路径，同时传入非空 `argv_0` 调用 `cc_plugin_import`
+- 预期：加载器直接按绝对路径打开插件而不重复拼接 `argv_0` 目录，探测与释放成功
+- 代码：[test_import.c](../../src/test/cases/test_import.c)
+- 平台：Windows、Linux
+
 ## PLG-DISPATCH-001 调用接口并传递上下文
 
 - 状态：自动
@@ -181,5 +190,14 @@
 - 前置：`dependent.plg` 已构建
 - 步骤：传入 `depends_count > 0` 但 `depends = NULL` 的依赖描述导入插件
 - 预期：返回 `NULL`
+- 代码：[test_invalid.c](../../src/test/cases/test_invalid.c)
+- 平台：Windows、Linux
+
+## PLG-INVALID-006 拒绝空路径热重载参数
+
+- 状态：自动
+- 前置：`lifecycle_v1.plg` 已加载
+- 步骤：向 `cc_plugin_reload` 传入空字符串 `""` 作为新插件路径
+- 预期：直接返回 `CC_PLUGIN_ERR_PARAM`，且原插件保持可用并可正常释放
 - 代码：[test_invalid.c](../../src/test/cases/test_invalid.c)
 - 平台：Windows、Linux

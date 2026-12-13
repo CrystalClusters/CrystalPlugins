@@ -92,6 +92,28 @@ void test_import_suite(TEST_REPORT *report)
         );
     }
 
+    test_case(&suite, "PLG-IMPORT-004", "传入绝对路径时不受 argv_0 影响");
+    char *abs_path = ccpath_resolve("test_plugins/lifecycle_v1.plg", NULL);
+    test_check(&suite, abs_path != NULL, "PLG-IMPORT-004", "解析测试插件绝对路径失败");
+    if (abs_path)
+    {
+        plugin = cc_plugin_import(abs_path, test_argv0, NULL);
+        test_check(&suite, plugin != NULL, "PLG-IMPORT-004", "绝对路径叠加 argv_0 加载失败");
+        if (plugin)
+        {
+            probe = (TEST_PROBE_CTX){ 0 };
+            test_check_u64(
+                &suite, test_probe(plugin, &probe), 0,
+                "PLG-IMPORT-004", "绝对路径插件探测失败"
+            );
+            test_check_u64(
+                &suite, cc_plugin_release(plugin), 0,
+                "PLG-IMPORT-004", "绝对路径插件释放失败"
+            );
+        }
+        ccalloc(abs_path, 0, NULL);
+    }
+
     test_suite_result("IMPORT", &suite);
     report->checks += suite.checks;
     report->failures += suite.failures;

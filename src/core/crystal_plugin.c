@@ -164,17 +164,7 @@ static CCPLUGIN_RUNTIME _inner_create_runtime_(
     if (!runtime) goto FailedtoAllocRuntime;
     *runtime = (struct cc_plugin_runtime){ 0 };
 
-    char *true_path = NULL;
-#ifdef CR_ANDROID
-    append_string(&true_path, context._inner_get_internal_path_());
-    append_string(&true_path, "/plugins/");
-    append_string(&true_path, path);
-#else
-    if (argv_0)
-        true_path = concatenate_path(path, argv_0);
-    else
-        append_string(&true_path, path);
-#endif
+    char *true_path = _cc_plg_resolve_path_(path, argv_0);
     if (!true_path) goto FailedtoCreatePath;
 
     runtime->path = true_path;
@@ -185,7 +175,7 @@ static CCPLUGIN_RUNTIME _inner_create_runtime_(
     runtime->context.depends = depends;
     runtime->context.argv_0 = argv_0;
 
-    if (_inner_load_lib_(runtime)) goto FailedtoLoadLib;
+    if (_cc_plg_load_lib_(runtime)) goto FailedtoLoadLib;
     return runtime;
 
 FailedtoLoadLib:
@@ -198,7 +188,7 @@ FailedtoAllocRuntime:
 
 static void _inner_destroy_runtime_(CCPLUGIN_RUNTIME runtime)
 {
-    _inner_clear_lib_(runtime);
+    _cc_plg_clear_lib_(runtime);
     ccalloc(runtime->path, 0, NULL);
     ccalloc(runtime, 0, NULL);
 }
@@ -207,7 +197,10 @@ static void _inner_destroy_runtime_(CCPLUGIN_RUNTIME runtime)
 // 防止调用空指针
 static CCBOOL _inner_validate_plugin_(CCPLUGIN_RUNTIME runtime)
 {
-    if (!runtime->context.inf.plugin_name) return CCFALSE;
+    if (!runtime->context.inf.plugin_name ||
+        !*runtime->context.inf.plugin_name
+    )
+        return CCFALSE;
     if (!runtime->context.api_group_count) return CCTRUE;
     if (!runtime->context.api_groups) return CCFALSE;
 
@@ -269,9 +262,9 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin)
         return CC_PLUGIN_ERR_RELOADING;
     }
     atomic_store_explicit(&plugin->dying, CCTRUE, memory_order_release);
+    CCPLUGIN_RUNTIME runtime = plugin->runtime;
     cc_unlock(plugin->lock);
 
-    CCPLUGIN_RUNTIME runtime = plugin->runtime;
     CCUINT64 wait_ms = 0;
     while (1)
     {
@@ -286,14 +279,17 @@ CCINT32 cc_plugin_release(CCPLUGIN plugin)
             color_print(
                 CC_TEXT_COLOR(CC_CYAN, CC_DEFAULT)
                 "插件释放等待时间过长：%s，引用计数：%llu。\n",
-                runtime->path, counter
+                runtime ? runtime->path : "Unknown", counter
             );
         }
     }
 
-    runtime->plugin_clear();
-    plugin->runtime = NULL;
-    _inner_destroy_runtime_(runtime);
+    if (runtime)
+    {
+        runtime->plugin_clear();
+        plugin->runtime = NULL;
+        _inner_destroy_runtime_(runtime);
+    }
     _inner_destroy_handle_(plugin);
     return CC_PLUGIN_OK;
 }
@@ -314,6 +310,8 @@ CCPLUGININFO cc_plugin_info(CCPLUGIN plugin)
     )
     {
         info = plugin->runtime->context.inf;
+        if (!info.plugin_name || !*info.plugin_name)
+            info.plugin_name = "Unknown Plugin";
     }
     cc_unlock(plugin->lock);
     return info;
@@ -326,7 +324,7 @@ CCINT32 cc_plugin_reload(
     CCUINT32 timeout_ms
 )
 {
-    if (!path || !plugin) return CC_PLUGIN_ERR_PARAM;
+    if (!path || !*path || !plugin) return CC_PLUGIN_ERR_PARAM;
 
     cc_lock(plugin->lock);
     if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
@@ -423,7 +421,7 @@ CCINT32 cc_plugin_dispatch(
     void *context
 )
 {
-    if (!plugin) return 1;
+    if (!plugin) return CC_PLUGIN_ERR_PARAM;
 
     cc_lock(plugin->lock);
     CCPLUGIN_RUNTIME runtime = plugin->runtime;
@@ -431,7 +429,10 @@ CCINT32 cc_plugin_dispatch(
         plugin->reload ||
         !runtime
     )
-        goto PluginUnavailable;
+    {
+        cc_unlock(plugin->lock);
+        return CC_PLUGIN_ERR_RELOADING;
+    }
     if (!runtime->context.api_groups ||
         group_index >= runtime->context.api_group_count)
     {
@@ -454,7 +455,6 @@ CCINT32 cc_plugin_dispatch(
 
     return back;
 OutOfRange:
-PluginUnavailable:
     cc_unlock(plugin->lock);
-    return 1;
+    return CC_PLUGIN_ERR_PARAM;
 }

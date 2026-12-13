@@ -84,6 +84,24 @@ void test_invalid_suite(TEST_REPORT *report)
         "PLG-INVALID-005", "空依赖数组不应导入成功"
     );
 
+    test_case(&suite, "PLG-INVALID-006", "拒绝空路径热重载参数");
+    plugin = test_import_fixture("lifecycle_v1");
+    test_check(&suite, plugin != NULL, "PLG-INVALID-006", "插件加载失败");
+    if (plugin)
+    {
+        test_check_u64(
+            &suite,
+            cc_plugin_reload("", test_argv0, plugin, 1000),
+            CC_PLUGIN_ERR_PARAM,
+            "PLG-INVALID-006",
+            "空路径应直接返回参数错误"
+        );
+        test_check_u64(
+            &suite, cc_plugin_release(plugin), 0,
+            "PLG-INVALID-006", "插件释放失败"
+        );
+    }
+
     test_suite_result("INVALID", &suite);
     report->checks += suite.checks;
     report->failures += suite.failures;

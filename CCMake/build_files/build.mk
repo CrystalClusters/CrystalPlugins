@@ -25,6 +25,7 @@ func check_config() -> bool {
         error("未找到：%s，请检查toolchain文件夹是否完整。", @{toolchain.ar});
         return false;
     }
+    print("构建模式：%s\n", @{build_mode});
     print("编译缓冲目录：%s。\n", @{path.obj});
     print("二进制输出目录：%s。\n", @{path.bin});
     return true;
@@ -41,7 +42,8 @@ func check_header_updated() -> bool {
         @{path.include} + {"src"}
     );
     list<string> c_files = find_files("*.c", {"src/core"})
-        + find_files("*.c", {"src/demo"});
+        + find_files("*.c", {"src/demo"})
+        + find_files("*.c", {"src/test/runner", "src/test/cases", "src/test/support"});
     list<string> obj_files = conv_to_obj(c_files);
     for (string header in header_files)
     {

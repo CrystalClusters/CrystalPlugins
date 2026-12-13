@@ -52,17 +52,25 @@ out/            构建产物（不纳入版本管理）
 
 默认执行 `debug` 构建（`-O0 -g3 -Wall -Wextra`）；传入 `release` 时启用优化与严格告警（`-O2 -DNDEBUG -DCC_RELEASE -Wall -Wextra -Werror`）。Windows 两种模式均额外追加 `-fexec-charset=GBK`。
 
+### 单平台本机开发构建
+
 ```bat
+:: Windows 原生构建 (out\windows_amd64_bin\)
 build.bat
 build.bat release
 ```
 
 ```bash
+# Linux 原生构建 (out/linux_amd64_bin/)
 bash build.sh
 bash build.sh release
+
+# Android Termux 终端原生构建 (out/android_arm64_termux_bin/)
+bash build_termux.sh
+bash build_termux.sh release
 ```
 
-**主要产物（位于 `out/<平台>_bin/`）：**
+**开发构建主要产物（位于 `out/<平台>_bin/`）：**
 
 ```text
 out/<平台>_bin/
@@ -71,6 +79,38 @@ out/<平台>_bin/
 ├── demo_plugin.plg          最小演示插件
 ├── CrystalPluginsTest(.exe) 协议测试程序
 └── test_plugins/*.plg       协议测试 fixture 插件
+```
+
+### Linux 一站式全平台交叉编译与发行构建
+
+在配齐便携 `toolchain/`（包含 `x86-64-glibc-stable`、`mingw-gcc-cross`、`android-ndk-llvm`，无需配置系统环境变量）的 Linux `x86_64` 宿主机上，可直接通过 `CCMake` 一键交叉编译所有受支持平台并生成纯净发行目录（仅含下游开发所需的头文件、各平台静态库及协议文档，不含测试产物）：
+
+```bash
+# 一键生成多平台发行包
+bash release.sh
+
+# 发行前额外执行全平台完整宿主与插件链接校验
+bash release.sh --verify-link
+```
+
+**发行产物结构（位于 `release/CrystalPlugins-v<版本>/`）：**
+
+```text
+release/CrystalPlugins-v1.0.0/
+├── include/
+│   └── crystal_plugins.h
+├── linux_amd64_bin/
+│   └── libCrystalPlugins.a
+├── windows_amd64_bin/
+│   └── libCrystalPlugins.a
+├── android_arm64_bin/
+│   └── libCrystalPlugins.a
+├── android_arm64_termux_bin/
+│   └── libCrystalPlugins.a
+├── docs/
+│   └── 水晶簇插件协议.md
+├── CHANGELOG.md
+└── LICENSE
 ```
 
 ## 宿主链接说明
@@ -83,6 +123,9 @@ gcc ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive
 
 # Windows (MinGW64)
 gcc ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive -lws2_32 -liphlpapi
+
+# Android (NDK / Termux)
+clang ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive -ldl -lm
 ```
 
 ## 演示与测试

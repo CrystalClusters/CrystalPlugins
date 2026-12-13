@@ -14,7 +14,7 @@
 #include <stdatomic.h>
 
 #ifdef CC_WINDOWS
-#include <Windows.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #include <dlfcn.h>

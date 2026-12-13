@@ -3,6 +3,8 @@
 @import func conv_to_lib_path_flags from "../utilities.mk";
 @import func get_build_flags from "../utilities.mk";
 @import func get_system_libs from "../utilities.mk";
+@import func get_shared_ld_flags from "../utilities.mk";
+@import func find_std_lib from "../utilities.mk";
 
 const string protocol_test_source = "src/test/plugins/protocol_plugin.c";
 const string protocol_test_plugin_dir = @{path.bin} + "test_plugins/";
@@ -30,6 +32,7 @@ func build_protocol_plugin(
     command(
         @{toolchain.cc},
         get_build_flags() +
+        get_shared_ld_flags() +
         {"-shared", protocol_test_source, "-o", output} +
         defines + include_flags
     );
@@ -54,7 +57,7 @@ func build_protocol_test_runner(bool header_updated) -> void
     list<string> lib_path_flags = conv_to_lib_path_flags(@{path.lib_path});
     list<string> c_flags = get_build_flags();
     string core_lib = @{path.bin} + "libCrystalPlugins.a";
-    string std_lib = @{path.lib_path[0]} + "/libCrystalStd.a";
+    string std_lib = find_std_lib();
     string output = @{path.bin} + protocol_test_name + @{app_suffix};
     bool update =
         header_updated ||

@@ -47,7 +47,19 @@ func get_build_flags() -> list<string> {
 }
 
 func get_system_libs() -> list<string> {
-    if (host_info("os") == "windows")
-        return {"-lws2_32", "-liphlpapi"};
-    return {"-lpthread", "-ldl", "-lm"};
+    return @{system_libs};
+}
+
+func get_shared_ld_flags() -> list<string> {
+    return @{shared_ld_flags};
+}
+
+func find_std_lib() -> string {
+    for (string dir in @{path.lib_path})
+    {
+        string candidate = dir + "/libCrystalStd.a";
+        if (file_exists(candidate))
+            return candidate;
+    }
+    return @{path.lib_path[0]} + "/libCrystalStd.a";
 }

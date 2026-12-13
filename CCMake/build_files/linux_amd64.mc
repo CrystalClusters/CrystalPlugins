@@ -2,6 +2,8 @@
 
 @include "public.mc";
 
+"target_name": "linux_amd64";
+
 "path": {
     "bin": "out/linux_amd64_bin/";
     "lib_path": [

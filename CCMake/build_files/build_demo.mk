@@ -3,6 +3,8 @@
 @import func conv_to_lib_path_flags from "utilities.mk";
 @import func get_build_flags from "utilities.mk";
 @import func get_system_libs from "utilities.mk";
+@import func get_shared_ld_flags from "utilities.mk";
+@import func find_std_lib from "utilities.mk";
 
 const string demo_host_src = "src/demo/demo.c";
 const string demo_plugin_src = "src/demo/demo_plugin.c";
@@ -25,6 +27,7 @@ func build_demo_plugin(bool header_updated) -> void {
     command(
         @{toolchain.cc},
         get_build_flags() +
+        get_shared_ld_flags() +
         {"-shared", demo_plugin_src, "-o", output} +
         include_flags
     );
@@ -43,7 +46,7 @@ func build_demo(bool header_updated) -> void {
     list<string> lib_path_flags = conv_to_lib_path_flags(@{path.lib_path});
     list<string> c_flags = get_build_flags();
     string core_lib = @{path.bin} + "libCrystalPlugins.a";
-    string std_lib = @{path.lib_path[0]} + "/libCrystalStd.a";
+    string std_lib = find_std_lib();
     string output = @{path.bin} + app_name + @{app_suffix};
     bool update =
         header_updated ||

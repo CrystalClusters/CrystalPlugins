@@ -10,8 +10,7 @@
 #include "test_harness.h"
 #include "test_support.h"
 
-#include <stdio.h>
-#include <string.h>
+#include <color_print.h>
 
 void test_import_suite(TEST_REPORT *report);
 void test_dispatch_suite(TEST_REPORT *report);
@@ -28,24 +27,27 @@ int main(int argc, char **argv)
     TEST_REPORT report = { 0 };
 
     if (!suite || !*suite) suite = "ALL";
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "IMPORT") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "IMPORT"))
         test_import_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "DISPATCH") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "DISPATCH"))
         test_dispatch_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "DEPENDENCY") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "DEPENDENCY"))
         test_dependency_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "RELEASE") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "RELEASE"))
         test_release_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "RELOAD") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "RELOAD"))
         test_reload_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "CONCURRENCY") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "CONCURRENCY"))
         test_concurrency_suite(&report);
-    if (strcmp(suite, "ALL") == 0 || strcmp(suite, "INVALID") == 0)
+    if (test_str_equal(suite, "ALL") || test_str_equal(suite, "INVALID"))
         test_invalid_suite(&report);
 
     if (report.checks == 0)
     {
-        printf("未知测试套件：%s\n", suite);
+        color_print(
+            CC_TEXT_COLOR(CC_RED, CC_DEFAULT) "未知测试套件：%s\n",
+            suite
+        );
         return 2;
     }
 

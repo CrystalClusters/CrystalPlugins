@@ -33,5 +33,6 @@ void test_check_u64(
     const char *message
 );
 void test_suite_result(const char *name, TEST_REPORT *report);
+CCBOOL test_str_equal(const char *a, const char *b);
 
 #endif

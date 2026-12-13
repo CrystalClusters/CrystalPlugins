@@ -9,14 +9,44 @@
 
 #include "test_support.h"
 
-#include <stdio.h>
-
 const char *test_argv0 = NULL;
+
+static CCBOOL test_build_fixture_path(
+    char *buf,
+    CCUINT32 cap,
+    const char *name
+)
+{
+    if (!buf || !cap || !name || !*name) return CCFALSE;
+
+    const char *prefix = "test_plugins/";
+    const char *suffix = ".plg";
+    CCUINT32 pos = 0;
+
+    while (*prefix)
+    {
+        if (pos + 1 >= cap) return CCFALSE;
+        buf[pos++] = *prefix++;
+    }
+    while (*name)
+    {
+        if (pos + 1 >= cap) return CCFALSE;
+        buf[pos++] = *name++;
+    }
+    while (*suffix)
+    {
+        if (pos + 1 >= cap) return CCFALSE;
+        buf[pos++] = *suffix++;
+    }
+    buf[pos] = '\0';
+    return CCTRUE;
+}
 
 CCPLUGIN test_import_fixture(const char *name)
 {
     char path[256];
-    snprintf(path, sizeof(path), "test_plugins/%s.plg", name);
+    if (!test_build_fixture_path(path, sizeof(path), name))
+        return NULL;
     return cc_plugin_import(path, test_argv0, NULL);
 }
 
@@ -26,7 +56,8 @@ CCPLUGIN test_import_fixture_depends(
 )
 {
     char path[256];
-    snprintf(path, sizeof(path), "test_plugins/%s.plg", name);
+    if (!test_build_fixture_path(path, sizeof(path), name))
+        return NULL;
     return cc_plugin_import(path, test_argv0, depends);
 }
 
@@ -37,7 +68,8 @@ CCINT32 test_reload_fixture(
 )
 {
     char path[256];
-    snprintf(path, sizeof(path), "test_plugins/%s.plg", name);
+    if (!test_build_fixture_path(path, sizeof(path), name))
+        return CC_PLUGIN_ERR_PARAM;
     return cc_plugin_reload(path, test_argv0, plugin, timeout_ms);
 }
 

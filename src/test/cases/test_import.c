@@ -10,8 +10,6 @@
 #include "test_harness.h"
 #include "test_support.h"
 
-#include <string.h>
-
 void test_import_suite(TEST_REPORT *report)
 {
     TEST_REPORT suite = { 0 };
@@ -30,7 +28,7 @@ void test_import_suite(TEST_REPORT *report)
     CCPLUGININFO info = cc_plugin_info(plugin);
     test_check(
         &suite,
-        strcmp(info.plugin_name, TEST_PLUGIN_NAME) == 0,
+        test_str_equal(info.plugin_name, TEST_PLUGIN_NAME),
         "PLG-IMPORT-001",
         "插件名称不正确"
     );
@@ -65,16 +63,20 @@ void test_import_suite(TEST_REPORT *report)
     );
 
     test_case(&suite, "PLG-IMPORT-003", "复用脏内存块时句柄与上下文正常清零");
-    void *dirty_small = ccalloc(NULL, 64, "脏句柄块");
-    void *dirty_large = ccalloc(NULL, sizeof(CCHOST_CTX) + 64, "脏运行时块");
+    CCUINT64 small_size = 64;
+    CCUINT64 large_size = sizeof(CCHOST_CTX) + 64;
+    CCUINT8 *dirty_small = (CCUINT8 *)ccalloc(NULL, small_size, "脏句柄块");
+    CCUINT8 *dirty_large = (CCUINT8 *)ccalloc(NULL, large_size, "脏运行时块");
     if (dirty_small)
     {
-        memset(dirty_small, 0xFF, 64);
+        for (CCUINT64 i = 0; i < small_size; i++)
+            dirty_small[i] = 0xFF;
         ccalloc(dirty_small, 0, NULL);
     }
     if (dirty_large)
     {
-        memset(dirty_large, 0xFF, sizeof(CCHOST_CTX) + 64);
+        for (CCUINT64 i = 0; i < large_size; i++)
+            dirty_large[i] = 0xFF;
         ccalloc(dirty_large, 0, NULL);
     }
     plugin = test_import_fixture("lifecycle_v1");

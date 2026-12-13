@@ -5,7 +5,7 @@
             "name": "Windows-MinGW64",
             "includePath": [
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/depends/CrystalStd-v1.1.0/include"
+                "${workspaceFolder}/depends/CrystalStd-v1.1.1/include"
             ],
             "defines": [
                 "_WIN32"
@@ -20,7 +20,7 @@
             "name": "Linux-x86_64-GCC",
             "includePath": [
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/depends/CrystalStd-v1.1.0/include"
+                "${workspaceFolder}/depends/CrystalStd-v1.1.1/include"
             ],
             "defines": [
                 "__linux__"

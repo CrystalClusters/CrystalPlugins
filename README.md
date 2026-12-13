@@ -105,6 +105,10 @@ release/CrystalPlugins-v1.0.0/
 │   └── libCrystalPlugins.a
 ├── android_arm64_bin/
 │   └── libCrystalPlugins.a
+├── android_arm32_bin/
+│   └── libCrystalPlugins.a
+├── android_x86_64_bin/
+│   └── libCrystalPlugins.a
 ├── android_arm64_termux_bin/
 │   └── libCrystalPlugins.a
 ├── docs/
@@ -124,7 +128,10 @@ gcc ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive
 # Windows (MinGW64)
 gcc ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive -lws2_32 -liphlpapi
 
-# Android (NDK / Termux)
+# Android (NDK APP)
+clang ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive -ldl -lm -llog
+
+# Android (Termux 终端)
 clang ... -lCrystalPlugins -Wl,--whole-archive -lCrystalStd -Wl,--no-whole-archive -ldl -lm
 ```
 

@@ -11,8 +11,7 @@
     "obj": "out/cross/obj/android_arm64_termux/";
     "bin": "out/cross/android_arm64_termux_bin/";
     "lib_path": [
-        "depends/CrystalStd-v1.1.0/android_arm64_termux_bin",
-        "depends/CrystalStd-v1.1.0/android_arm64_bin",
+        "depends/CrystalStd-v1.1.1/android_arm64_termux_bin",
         "out/cross/android_arm64_termux_bin"
     ];
 };

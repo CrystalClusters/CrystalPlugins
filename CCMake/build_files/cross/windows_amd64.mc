@@ -13,7 +13,7 @@
     "obj": "out/cross/obj/windows_amd64/";
     "bin": "out/cross/windows_amd64_bin/";
     "lib_path": [
-        "depends/CrystalStd-v1.1.0/windows_amd64_bin",
+        "depends/CrystalStd-v1.1.1/windows_amd64_bin",
         "out/cross/windows_amd64_bin"
     ];
 };

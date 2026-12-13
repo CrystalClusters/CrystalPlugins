@@ -78,6 +78,8 @@ TARGETS=(
     "linux_amd64"
     "windows_amd64"
     "android_arm64"
+    "android_arm32"
+    "android_x86_64"
     "android_arm64_termux"
 )
 

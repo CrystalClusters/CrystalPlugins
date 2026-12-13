@@ -4,7 +4,7 @@
 "release_dir": "release/CrystalPlugins";
 
 "path": {
-    "include": ["include", "depends/CrystalStd-v1.1.0/include"];
+    "include": ["include", "depends/CrystalStd-v1.1.1/include"];
     "obj": "out/obj/";
 };
 

@@ -8,7 +8,7 @@
     "obj": "out/cross/obj/linux_amd64/";
     "bin": "out/cross/linux_amd64_bin/";
     "lib_path": [
-        "depends/CrystalStd-v1.1.0/linux_amd64_bin",
+        "depends/CrystalStd-v1.1.1/linux_amd64_bin",
         "out/cross/linux_amd64_bin"
     ];
 };

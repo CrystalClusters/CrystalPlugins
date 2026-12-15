@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 热重载与接口调用并发协议测试
+ * @Description: 热重载、接口调用并发协议测试
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

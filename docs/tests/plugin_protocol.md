@@ -8,7 +8,7 @@
 
 - 状态：自动
 - 前置：`lifecycle_v1.plg` 已构建
-- 步骤：加载插件，读取信息，调用探测与状态设置接口，释放插件
+- 步骤：加载插件，读取信息，调用探测、状态设置接口，释放插件
 - 预期：句柄有效，插件名称和版本正确，初始状态正确，释放成功
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
@@ -22,12 +22,12 @@
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
 
-## PLG-IMPORT-003 复用脏内存块时句柄与上下文正常清零
+## PLG-IMPORT-003 复用脏内存块后句柄、上下文正常清零
 
 - 状态：自动
 - 前置：`lifecycle_v1.plg` 已构建
 - 步骤：通过 `ccalloc` 申请并写满非零字节的内存块后释放回空闲链表，随后加载插件、调用探测接口并释放插件
-- 预期：句柄状态与宿主上下文输出字段均已清零，加载、分发与释放全部成功
+- 预期：句柄状态、宿主上下文输出字段均已清零，加载、分发、释放全部成功
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
 
@@ -36,7 +36,7 @@
 - 状态：自动
 - 前置：`lifecycle_v1.plg` 已构建
 - 步骤：将测试插件路径解析为绝对路径，同时传入非空 `argv_0` 调用 `cc_plugin_import`
-- 预期：加载器直接按绝对路径打开插件而不重复拼接 `argv_0` 目录，探测与释放成功
+- 预期：加载器直接按绝对路径打开插件而不重复拼接 `argv_0` 目录，探测、释放成功
 - 代码：[test_import.c](../../src/test/cases/test_import.c)
 - 平台：Windows、Linux
 
@@ -61,7 +61,7 @@
 ## PLG-DEPEND-001 依赖方通过服务表调用原地重载插件
 
 - 状态：自动
-- 前置：`lifecycle_v1.plg`、`lifecycle_v2.plg` 与 `dependent.plg` 已构建
+- 前置：`lifecycle_v1.plg`、`lifecycle_v2.plg`、`dependent.plg` 已构建
 - 步骤：加载插件 A 和依赖 A 的插件 B，通过 B 调用 A，然后原地热重载 A 并再次通过 B 调用
 - 预期：A 的句柄地址不变，B 通过同一句柄分别看到 A 的 v1 和 v2 实现
 - 代码：[test_dependency.c](../../src/test/cases/test_dependency.c)
@@ -70,7 +70,7 @@
 ## PLG-DEPEND-002 栈上依赖描述失效后依赖插件自身热重载
 
 - 状态：自动
-- 前置：`lifecycle_v1.plg`、`dependent.plg` 与 `future_v9.plg` 已构建
+- 前置：`lifecycle_v1.plg`、`dependent.plg`、`future_v9.plg` 已构建
 - 步骤：在子函数栈帧上构造 `CCPLUGINDEPENDS` 加载依赖插件 B，返回后覆盖栈内存，随后将 B 原地热重载到 `future_v9` 并继续调用依赖接口
 - 预期：加载器托管的依赖快照保持有效，B 热重载成功且仍能正常调用插件 A
 - 代码：[test_dependency.c](../../src/test/cases/test_dependency.c)
@@ -97,7 +97,7 @@
 ## PLG-RELOAD-001 迁移状态并替换插件
 
 - 状态：自动
-- 前置：`lifecycle_v1.plg` 与 `lifecycle_v2.plg` 已构建
+- 前置：`lifecycle_v1.plg`、`lifecycle_v2.plg` 已构建
 - 步骤：在 v1 设置状态值，然后热重载到 v2
 - 预期：返回 `CC_PLUGIN_OK`，原句柄切换到 v2，状态值保留，迁移次数为 `1`
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)
@@ -124,7 +124,7 @@
 ## PLG-RELOAD-004 拒绝不兼容的旧状态版本
 
 - 状态：自动
-- 前置：`future_v9.plg` 与 `lifecycle_v2.plg` 已构建
+- 前置：`future_v9.plg`、`lifecycle_v2.plg` 已构建
 - 步骤：从状态版本 9 的插件热重载到只识别旧版本的 v2 插件
 - 预期：新插件主动拒绝迁移并输出提示，返回非零错误码，旧句柄保持有效
 - 代码：[test_reload.c](../../src/test/cases/test_reload.c)

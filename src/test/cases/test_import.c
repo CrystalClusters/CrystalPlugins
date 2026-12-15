@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 插件加载与信息协议测试
+ * @Description: 插件加载、信息协议测试
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 
@@ -62,7 +62,7 @@ void test_import_suite(TEST_REPORT *report)
         "PLG-IMPORT-002", "不存在的插件不应加载成功"
     );
 
-    test_case(&suite, "PLG-IMPORT-003", "复用脏内存块时句柄与上下文正常清零");
+    test_case(&suite, "PLG-IMPORT-003", "复用脏内存块后句柄、上下文正常清零");
     CCUINT64 small_size = 64;
     CCUINT64 large_size = sizeof(CCHOST_CTX) + 64;
     CCUINT8 *dirty_small = (CCUINT8 *)ccalloc(NULL, small_size, "脏句柄块");

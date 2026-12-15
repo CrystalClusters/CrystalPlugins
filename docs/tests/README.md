@@ -4,7 +4,7 @@
 
 测试只覆盖 `CrystalPlugins` 提供的加载、接口调用、释放和热重载协议。测试插件是协议 fixture，不是正式业务插件，也不代表未来插件应实现的功能。
 
-接口注册校验只在导入时执行。热重载测试中的 `lifecycle_v1` 与 `lifecycle_v2` 保持接口组、索引和上下文布局兼容；插件私有状态是否能够迁移由 `plugin_move` 自行判断。
+接口注册校验只在导入时执行。热重载测试中的 `lifecycle_v1`、`lifecycle_v2` 保持接口组、索引和上下文布局兼容；插件私有状态是否能够迁移由 `plugin_move` 自行判断。
 
 ## 目录
 
@@ -14,7 +14,7 @@
 | `src/test/cases/` | 按协议分组组织的测试用例 |
 | `src/test/plugins/` | 独立编译为 `.plg` 的 fixture 插件 |
 | `src/test/support/` | 插件路径、公共调用和 fixture ABI |
-| `CCMake/build_files/test/` | 测试程序与测试插件构建脚本 |
+| `CCMake/build_files/test/` | 测试程序、测试插件构建脚本 |
 | `test.bat` / `test.sh` | 独立测试执行入口 |
 
 ## 构建

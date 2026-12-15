@@ -3,7 +3,7 @@
  * @Date: 2026-11
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 演示插件对外接口与静态内联包装头
+ * @Description: 演示插件对外接口、静态内联包装头
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

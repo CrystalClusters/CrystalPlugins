@@ -49,7 +49,7 @@ struct cc_plugin
 };
 
 /**
- * 解析插件路径（支持绝对路径与相对路径）
+ * 解析插件路径（支持绝对路径、相对路径）
  */
 char* _cc_plg_resolve_path_(const char *path, const char *argv);
 

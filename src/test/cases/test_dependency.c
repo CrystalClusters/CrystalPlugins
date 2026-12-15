@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 依赖插件调用与稳定句柄协议测试
+ * @Description: 依赖插件调用、稳定句柄协议测试
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

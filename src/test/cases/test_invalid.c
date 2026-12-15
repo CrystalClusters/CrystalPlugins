@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 非法插件与非法热重载条件测试
+ * @Description: 非法插件、非法热重载条件测试
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

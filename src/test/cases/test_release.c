@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 插件释放与调用排空协议测试
+ * @Description: 插件释放、调用排空协议测试
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

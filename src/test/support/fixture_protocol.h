@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 插件协议测试使用的固定接口与状态
+ * @Description: 插件协议测试使用的固定接口、状态
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

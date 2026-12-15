@@ -3,7 +3,7 @@
  * @Date: 2026-12
  * @LastEditors: Renascent Adore lizaterop@gmail.com
  * @LastEditTime: 2026-12
- * @Description: 插件协议测试断言与结果统计
+ * @Description: 插件协议测试断言、结果统计
  * Copyright (c) 2026 by lizaterop@gmail.com, All Rights Reserved.
  */
 

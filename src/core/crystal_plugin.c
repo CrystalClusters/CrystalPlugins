@@ -324,7 +324,15 @@ CCINT32 cc_plugin_reload(
     CCUINT32 timeout_ms
 )
 {
-    if (!path || !*path || !plugin) return CC_PLUGIN_ERR_PARAM;
+    if (!path || !*path || !plugin)
+        return CC_PLUGIN_ERR_PARAM;
+
+    CCPLUGIN_RUNTIME old_runtime = NULL;
+    CCPLUGIN_RUNTIME new_runtime = NULL;
+    CCPLUGINDEPENDS *managed_depends = NULL;
+    CCINT32 ret = CC_PLUGIN_OK;
+    CCUINT64 waited_us = 0;
+    CCUINT64 timeout_us = (CCUINT64)timeout_ms * 1000;
 
     cc_lock(plugin->lock);
     if (atomic_load_explicit(&plugin->dying, memory_order_acquire) ||
@@ -334,7 +342,7 @@ CCINT32 cc_plugin_reload(
         cc_unlock(plugin->lock);
         return CC_PLUGIN_ERR_RELOADING;
     }
-    CCPLUGIN_RUNTIME old_runtime = plugin->runtime;
+    old_runtime = plugin->runtime;
     if (!old_runtime || !old_runtime->plugin_move)
     {
         cc_unlock(plugin->lock);
@@ -358,31 +366,34 @@ CCINT32 cc_plugin_reload(
     plugin->reload = CCTRUE;
     cc_unlock(plugin->lock);
 
-    CCUINT64 waited_us = 0;
-    CCUINT64 timeout_us = (CCUINT64)timeout_ms * 1000;
     while (atomic_load_explicit(
             &plugin->counter, memory_order_acquire
         ) != 0
     )
     {
         if (timeout_us && waited_us >= timeout_us)
+        {
+            ret = CC_PLUGIN_ERR_TIMEOUT;
             goto FailedtoDrain;
+        }
         ccsleep(1000);
         waited_us += 1000;
     }
 
-    CCPLUGINDEPENDS *managed_depends =
-        plugin->has_depends ? &plugin->depends_storage : NULL;
-    CCPLUGIN_RUNTIME new_runtime = _inner_create_runtime_(
-        path, argv_0, managed_depends
-    );
-    if (!new_runtime) goto FailedtoLoadRuntime;
+    managed_depends = plugin->has_depends ? &plugin->depends_storage : NULL;
+    new_runtime = _inner_create_runtime_(path, argv_0, managed_depends);
+    if (!new_runtime)
+    {
+        ret = CC_PLUGIN_ERR_LOAD;
+        goto FailedtoLoadRuntime;
+    }
     if (!new_runtime->plugin_move ||
         new_runtime->plugin_move(
             &new_runtime->context, old_runtime->context.move_context
         ) != 0
     )
     {
+        ret = CC_PLUGIN_ERR_MOVE;
         goto FailedtoMoveState;
     }
 
@@ -395,22 +406,12 @@ CCINT32 cc_plugin_reload(
 
 FailedtoMoveState:
     _inner_destroy_runtime_(new_runtime);
-    cc_lock(plugin->lock);
-    plugin->reload = CCFALSE;
-    cc_unlock(plugin->lock);
-    return CC_PLUGIN_ERR_MOVE;
-
 FailedtoLoadRuntime:
-    cc_lock(plugin->lock);
-    plugin->reload = CCFALSE;
-    cc_unlock(plugin->lock);
-    return CC_PLUGIN_ERR_LOAD;
-
 FailedtoDrain:
     cc_lock(plugin->lock);
     plugin->reload = CCFALSE;
     cc_unlock(plugin->lock);
-    return CC_PLUGIN_ERR_TIMEOUT;
+    return ret;
 }
 
 // 中间人函数

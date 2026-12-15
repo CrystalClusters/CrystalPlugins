@@ -2,6 +2,11 @@
 
 每次发版在本文件顶部追加一节。
 
+## v1.0.1（2026-12-15）
+
+- **热重载回滚**：修正 `cc_plugin_reload` 失败路径的 `goto` 清理结构，统一恢复插件重载状态并保留原始错误码。
+- **文档**：统一文档用词，完善协议测试用例说明。
+
 ## v1.0.0（2026-12-13）
 
 - **协议、核心接口**：确立水晶簇插件协议 V1.0，提供 `cc_plugin_import`、`cc_plugin_release`、`cc_plugin_info`、`cc_plugin_reload`、`cc_plugin_dispatch` 五个宿主核心接口及标准错误码（`CC_PLUGIN_OK` / `CC_PLUGIN_ERR_*`）。

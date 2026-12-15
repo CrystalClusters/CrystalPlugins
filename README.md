@@ -1,6 +1,6 @@
 # CrystalPlugins
 
-> v1.0.0 · [版本发行说明](CHANGELOG.md)
+> v1.0.1 · [版本发行说明](CHANGELOG.md)
 
 水晶簇插件体系协议规范，同时实现对应的加载器内核（水晶簇引擎的微内核底座），纯 C 编写。
 
@@ -96,7 +96,7 @@ bash release.sh --verify-link
 **发行产物结构（位于 `release/CrystalPlugins-v<版本>/`）：**
 
 ```text
-release/CrystalPlugins-v1.0.0/
+release/CrystalPlugins-v1.0.1/
 ├── include/
 │   └── crystal_plugins.h
 ├── linux_amd64_bin/

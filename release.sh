@@ -21,7 +21,7 @@ Linux 专用全平台一键交叉编译与发行归档脚本（基于 CCMake 与
 示例:
   bash release.sh
   bash release.sh --verify-link
-  bash release.sh v1.0.0
+  bash release.sh v1.0.1
 EOF
 }
 
@@ -91,7 +91,7 @@ echo " 平台: ${TARGETS[*]}"
 echo "=========================================="
 
 # 确保每次发版均为干净的 release 全量编译结果
-rm -rf out/cross "$RELEASE_DIR"
+rm -rf out/cross release/CrystalPlugins-*
 
 for target in "${TARGETS[@]}"; do
     mc_file="CCMake/build_files/cross/${target}.mc"

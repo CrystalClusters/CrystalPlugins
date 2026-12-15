@@ -25,7 +25,7 @@ extern "C" {
 
 #define CC_PLG_V_MAJOR 1
 #define CC_PLG_V_MINOR 0
-#define CC_PLG_V_BUILD 0
+#define CC_PLG_V_BUILD 1
 
 #ifdef CC_WINDOWS
 #ifndef CCAPI
